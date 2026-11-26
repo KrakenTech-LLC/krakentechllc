@@ -47,8 +47,6 @@ The Aegis WAF engine evaluates every proxied request against a chain of compiled
 
 ## Detection Categories
 
-The built-in rule library covers the following attack classes:
-
 | Category | Rules | Examples |
 | --- | --- | --- |
 | **SQL Injection** | Core, Extended, Comment Bypass | `UNION SELECT`, `SLEEP()`, `BENCHMARK()`, stacked queries |
@@ -75,18 +73,14 @@ IP whitelists let you exempt trusted source IPs from WAF enforcement. This is di
 
 ### How Whitelists Work
 
-When a request arrives from a whitelisted IP:
+These steps apply when a request arrives from a whitelisted IP.
 
 1. The IP is checked against the host's `whitelist_cidrs` list (compiled to `net.IPNet` for fast matching)
 2. If the IP matches, the request is marked as **whitelisted**
 3. All subsequent WAF checks still run — method restriction, body size, CORS, rate limiting, and rule chain evaluation — but any match that would normally be **blocked** is downgraded to **detect** (logged but allowed through)
 4. The request is proxied to the upstream regardless of WAF matches
 
-This means whitelisted traffic is still fully evaluated and logged — you see what would have been blocked — but enforcement is suppressed. This is useful for:
-
-- Internal monitoring tools that trigger WAF rules with legitimate traffic
-- Penetration testing IPs where you want visibility without blocking
-- Trusted office/VPN ranges that should never be interrupted
+Use whitelists for internal monitoring tools that trigger WAF rules with legitimate traffic, penetration testing IPs where you want visibility without blocking, and trusted office/VPN ranges that should never be interrupted.
 
 ### Whitelist vs Allow List
 
@@ -98,8 +92,6 @@ This means whitelisted traffic is still fully evaluated and logged — you see w
 | **Configuration** | `whitelist_cidrs` on the proxy host | Separate access list object |
 
 ### Evaluation Order
-
-The WAF evaluates IP lists in this order:
 
 1. **Allow list** (if attached) — if the IP is NOT in the allow list, block immediately
 2. **Whitelist** — if the IP IS in the whitelist, mark as whitelisted (suppress enforcement)
@@ -165,8 +157,6 @@ When action is `timeout`, the IP is blocked for the number of seconds configured
 
 ### IP Timeout Lifecycle
 
-When auto blocking uses timeout mode:
-
 1. WAF blocks a request that meets the severity threshold
 2. An `IPTimeout` record is created with `expires_at = now + timeout_seconds`
 3. On every subsequent request, the WAF checks active timeouts before evaluating rules
@@ -179,16 +169,8 @@ When auto blocking uses timeout mode:
 
 Aegis enriches traffic analytics with city and country geolocation using the embedded GeoLite2 city database.
 
-Used for:
+Geolocation feeds Dashboard Traffic Origins, the analytics geographic distribution, and city and country enrichment on traffic and top-IP views.
 
-- Dashboard Traffic Origins
-- Analytics geographic distribution
-- City and country enrichment on traffic and top-IP views
-
-Setup:
-
-1. Start Aegis normally
-2. Open Aegis Settings
-3. Confirm the Geolocation panel shows the embedded GeoLite2 database status
+To set it up, start Aegis normally, open Aegis Settings, and confirm the Geolocation panel shows the embedded GeoLite2 database status.
 
 Aegis opens a shared GeoIP reader at startup and performs lookups internally instead of calling an external API. Lookups are cached locally in SQLite so repeated dashboard and analytics loads stay fast. If the embedded GeoIP database cannot be opened, the dashboard reports that geographic analytics are unavailable.

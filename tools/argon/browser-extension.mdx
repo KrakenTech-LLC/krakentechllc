@@ -1,193 +1,218 @@
 ---
 title: "Browser Extension"
-description: "Argon's Manifest V3 browser extension with inline autofill and credential picker"
+description: "Fill and save logins in your browser, and link the extension to the desktop app so it unlocks with it"
 ---
 
 # Browser Extension
 
-Argon ships a Manifest V3 browser extension that detects login forms, injects the Argon logo into input fields, and presents an inline credential picker dropdown — all without leaving the page.
+The Argon extension fills your logins on websites, offers to save new ones, and gives you your vault from the browser toolbar. It works in Chrome, Edge, Brave, Arc, Opera and Firefox.
+
+It works best linked to the desktop app on the same computer: the extension then takes the server address from the app and unlocks whenever the app is unlocked.
 
 ---
 
-## How It Works
+## Install it
 
-The extension has three layers:
+The extension comes with the desktop app. Open **Settings > Devices > Browser** in the app, pick your browser, and the app walks you through two steps.
 
-| Component | File | Purpose |
+### Step 1: let the browser trust your server
+
+Your Argon server uses its own certificate, which your browser has never seen. The desktop app trusts it on its own; a browser has to be told to.
+
+In the setup screen, press **Download CA Certificate** and add it to your browser's trusted certificate authorities, following the steps shown for your browser.
+
+A quicker alternative is to open your server's address in a browser tab (for example `https://argon.example.com:50052`), accept the certificate warning, and close the tab.
+
+<Note>
+If you skip this step the extension links and signs in, but then reports **"Cannot reach the Argon server... this browser most likely does not trust the server's certificate"**. Come back and do this step.
+</Note>
+
+### Step 2: add the extension
+
+Press **Save Extension Folder**. The app saves the extension to your computer and opens the folder.
+
+**Chrome, Edge, Brave, Arc, Opera**
+
+1. Open the browser's extensions page (`chrome://extensions`, `edge://extensions` and so on).
+2. Turn on **Developer mode**.
+3. Press **Load unpacked** and choose the saved folder, or drag the folder onto the page.
+
+Leave the folder where it is: the browser loads the extension from it. After updating the desktop app, press **Save Again & Show Folder** and reload the extension to get the new version.
+
+**Firefox**
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Press **Load Temporary Add-on…** and choose `manifest.json` in the saved folder.
+
+Firefox removes temporary add-ons when it closes, so repeat this after restarting Firefox. Firefox 128 or newer is required.
+
+**Safari** is not supported yet.
+
+---
+
+## Link it to the desktop app
+
+Linking saves you typing the server address and your master password in the browser.
+
+1. In the desktop app, open **Settings > Devices > Browser** and turn on **Link browser extensions**.
+2. In the browser, click the Argon icon, then **Link to the Argon desktop app**. This opens the extension's settings.
+3. Press **Link to desktop app**. The extension shows a six-digit code.
+
+   ![The extension showing its linking code](/images/argon/extension-link-code.png)
+
+4. The desktop app comes to the front and asks whether to link that browser. Check that it shows the same code, then choose:
+
+   - **Link and Unlock**: the extension is unlocked whenever the app is unlocked. You will not type your master password in the browser.
+   - **Link Only**: the extension learns the server address and your username, and you still sign in to it yourself.
+   - **Don't Link**: nothing is shared.
+
+   ![The desktop app asking whether to link a browser](/images/argon/app-link-dialog.png)
+
+That is all. The extension now shows your server address and, if you chose **Link and Unlock**, is already unlocked.
+
+![The extension after linking](/images/argon/extension-link-done.png)
+
+### How a linked browser behaves
+
+- **It unlocks with the app.** Opening the popup, or loading a sign-in page, unlocks the extension if the app is unlocked.
+- **It locks with the app.** When the app locks, signs out or quits, the extension locks within a minute.
+- **Locking the extension yourself keeps it locked.** After you press the lock button in the popup, it stays locked until you press **Unlock with Argon app** or sign in.
+- **Using the browser keeps the app awake.** Filling logins counts as activity, so the app's idle timer does not lock you out while you are working in the browser.
+
+### Managing linked browsers
+
+**Settings > Devices > Browser** in the desktop app lists every linked browser with when it was linked and last used.
+
+![Linked browsers in the desktop app](/images/argon/app-link-settings.png)
+
+- Tick or untick **Unlocks with this app** to change what a browser may do.
+- Press **Unlink** to remove one. You can also press **Unlink** in the extension's settings.
+- Turn **Link browser extensions** off to stop all of them at once.
+
+### What a linked browser receives
+
+Your master password never leaves the desktop app. Before a browser is linked it can learn only that Argon is running. After linking it receives the server address, your username and whether the app is locked. A browser allowed to unlock also receives what it needs to open your vault, and its own sign-in on the server, which appears separately in **Settings > Security > Sessions** as "Browser extension".
+
+Link only browsers on your own computer account that you trust as much as the app itself.
+
+### Without linking
+
+If you would rather not link, click the Argon icon, type the server's address with port 50052 (for example `https://argon.example.com:50052`), press **Connect**, and sign in with your username and master password.
+
+---
+
+## Filling logins
+
+On a sign-in page, the Argon icon appears inside the username and password fields.
+
+![Argon icons in a sign-in form](/images/argon/extension-icons.png)
+
+### As you type
+
+Click into the field. If your vault has logins for the site, they are listed under the field straight away, and the list narrows as you type a username.
+
+![Logins suggested while typing](/images/argon/extension-suggestions-typing.png)
+
+- Click a login to fill it, or use the **arrow keys** and **Enter**.
+- **Escape** puts the list away until you leave the field.
+- Pressing Enter without choosing anything submits the form as usual.
+
+Nothing is filled until you pick a login.
+
+### From the icon
+
+Click the Argon icon in the field to open the list with a search box, which narrows the logins for this site by name or username. To look through your whole vault, use the toolbar popup.
+
+![The login list opened from the icon](/images/argon/extension-picker.png)
+
+### With the keyboard
+
+Press **Ctrl+Shift+L** (**Cmd+Shift+L** on a Mac) to fill the login for the current site. If there is more than one, the list opens for you to choose.
+
+### Which logins are offered
+
+A login is offered on every address that belongs to the same site. One saved for `example.com` is offered on `www.example.com`, `login.example.com` and `m.example.com`. It is never offered on a different site, including look-alikes such as `example.com.evil.net`.
+
+### Sign-in pages in several steps
+
+Many sites ask for the username on one page and the password on the next. Argon fills the username on the first page, remembers which login you used, and lists it first on the password page.
+
+### One-time codes
+
+If a login has an authenticator secret stored with it, Argon fills the six-digit code into code fields, including the kind split into separate boxes. You can also copy the current code from the popup.
+
+### New passwords
+
+In a "new password" field, the first choice in the list generates a strong password and fills it, along with the confirmation field.
+
+---
+
+## Saving logins
+
+When you sign in somewhere with a login Argon does not have, it asks whether to save it and which vault to put it in. If the site is already in your vault with a different password, it offers to update the password instead. Nothing is saved unless you agree.
+
+---
+
+## The toolbar popup
+
+Click the Argon icon in the toolbar, or press **Ctrl+Shift+Y** (**Cmd+Shift+Y**).
+
+![The extension popup](/images/argon/extension-popup.png)
+
+- **Logins** shows the ones for the current site. Type in the search box to search everything.
+- **Cards** and **Identities** fill payment and address forms on the current page.
+- The icons at the top open the password generator, refresh your vault now, lock the extension and open its settings.
+
+The number on the toolbar icon is how many logins you have for the current site.
+
+![The password generator in the popup](/images/argon/extension-generator.png)
+
+---
+
+## Signing in to the extension
+
+If the extension is not linked, or was linked with **Link Only**, you sign in from the popup.
+
+![The locked popup of a linked browser](/images/argon/extension-popup-locked.png)
+
+- **Master password:** enter your username and master password. If your account uses two-factor authentication, you are asked for the code next.
+- **Passkey:** press **Sign in with Passkey**. A page on your Argon server opens and your browser asks for the passkey. Your master password is still needed afterwards to unlock the vault. Passkeys need the server to be reached by name over `https`, not by IP address. Register passkeys in the extension's settings.
+- **Unlock with Argon app:** shown when the browser is linked. One click, no typing.
+
+---
+
+## Extension settings
+
+Open them from the gear icon in the popup.
+
+| Setting | What it does | Default |
 | --- | --- | --- |
-| **Content Script** | `content/autofill.js` | Runs on every page. Detects login forms, injects Argon icons, renders the inline dropdown, and fills credentials. |
-| **Service Worker** | `background/service-worker.js` | Manages session state, communicates with the Argon server via gRPC-Web, handles URL matching and credential retrieval. |
-| **Popup** | `popup/popup.html` | Full vault access when the toolbar icon is clicked — login, search, browse credentials, generate passwords. |
+| **Server URL** | The server the extension talks to | Set by linking |
+| **Desktop app** | Link or unlink this browser | Not linked |
+| **Auto-lock timeout** | Lock after this long without use | 15 minutes |
+| **Check the vault for changes** | How often logins added elsewhere are picked up | Every 5 minutes |
+| **Keyboard shortcuts** | Shows the current shortcuts and where to change them | |
+| **Passkeys** | Register and remove passkeys | |
 
 ---
 
-## Inline Autofill
+## Privacy and safety
 
-When the extension detects a login form on a page, it injects the Argon logo at the end of each input field (username and password). Clicking the logo opens an inline dropdown directly below the field — no popup, no redirect.
-
-### Form Detection
-
-The content script identifies login forms through multiple strategies:
-
-1. **Form-based** — Scans all `<form>` elements for `input[type="password"]` fields, then finds the associated username field.
-2. **Standalone** — Detects `input[type="password"]` fields not inside a `<form>` (common in SPAs).
-3. **Autocomplete hints** — Prioritizes fields with `autocomplete="username"`, `autocomplete="email"`, or `autocomplete="new-password"`.
-4. **Heuristic fallback** — Searches by `name`, `id`, and `type` attributes (`email`, `user`, `login`).
-
-### Username Field Priority
-
-When multiple candidate fields exist, the extension picks the best match in order:
-
-```text
-1. input[autocomplete="username"]
-2. input[autocomplete="email"]
-3. input[name="username"]
-4. input[name="email"]
-5. input[name="user"] / input[name="login"]
-6. input[id="username"] / input[id="email"]
-7. input[type="email"]
-8. input[type="text"]  (last resort)
-```
-
-### Icon Injection
-
-Each detected input field gets an Argon logo icon positioned inside the field's right padding:
-
-- The icon uses the `argon.png` logo from the extension's `icons/` directory, loaded via `chrome.runtime.getURL()`.
-- Styled with the Argon purple gradient (`#cb85ff` to `#6c3aff`).
-- Subtle on idle (65% opacity), full brightness on hover.
-- Injected inside a **closed Shadow DOM** to prevent page CSS from interfering and page JS from reading credential data.
-
-### Credential Picker Dropdown
-
-Clicking the icon opens a dropdown below the input field:
-
-```text
-┌──────────────────────────────────┐
-│  🔍 Search Argon...              │
-│──────────────────────────────────│
-│  ┌─┐                             │
-│  │G│  GitHub                     │
-│  └─┘  user@example.com          │
-│  ┌─┐                             │
-│  │G│  GitLab                     │
-│  └─┘  admin@company.com         │
-│──────────────────────────────────│
-│              Argon               │
-└──────────────────────────────────┘
-```
-
-- **URL matching** — Only credentials with a stored URL matching the current page are shown.
-- **Search** — The search input filters by entry name, username, or URL (client-side, no server calls).
-- **Click to fill** — Selecting an item decrypts the credential and fills both username and password fields.
-- **Keyboard navigation** — Arrow keys to move, Enter to select, Escape to close.
-
-### URL Matching
-
-The service worker matches stored credential URLs against the current page:
-
-```text
-Exact match:      github.com == github.com                  ✓
-Subdomain match:  app.github.com matches stored github.com  ✓
-WWW normalization: www.github.com == github.com             ✓
-Different domain:  gitlab.com != github.com                 ✗
-```
-
-Results are sorted with exact hostname matches first, then subdomain matches, then alphabetically by name.
+- **A website cannot read your vault.** The list of logins is drawn in a sealed part of the page that the site's own scripts cannot look into.
+- **A site only gets its own logins.** The extension decides which logins to offer from the address in the browser, not from anything the page says.
+- **Passwords are decrypted only when you fill them** and are not kept by the page.
+- **The extension stays unlocked only while the browser is open.** Closing the browser makes it forget its sign-in.
 
 ---
 
-## Shadow DOM Isolation
+## Troubleshooting
 
-All injected UI (icons and dropdown) lives inside a **closed Shadow DOM**:
+**"Cannot reach the Argon server"**: the browser does not trust the server's certificate, or the address is wrong. Do [step 1](#step-1-let-the-browser-trust-your-server) again, and check that the address ends in port 50052.
 
-- **Page CSS cannot leak in** — The extension's styling is completely isolated from the page.
-- **Extension CSS cannot leak out** — Argon's purple theme doesn't affect the page's appearance.
-- **Page JS cannot read credentials** — Closed shadow roots are inaccessible to `document.querySelector()` or any DOM traversal from the page.
+**"This browser cannot reach the Argon desktop app"**: turn on **Link browser extensions** in the app (**Settings > Devices > Browser**), make sure the app is running, then try again.
 
----
+**"Unlock the Argon desktop app first"**: linking is approved inside the app, so it has to be unlocked.
 
-## Framework-Aware Filling
+**No Argon icon in the fields (Firefox)**: open `about:addons`, choose Argon, then **Permissions**, and allow access to all websites.
 
-Modern web apps use React, Vue, Angular, and other frameworks that don't respond to simple `input.value = "..."` assignments. Argon's fill logic uses the native property setter and dispatches all events frameworks listen for:
-
-```text
-1. Use HTMLInputElement.prototype.value setter (native, bypasses framework getters)
-2. Dispatch: input event (bubbles: true)
-3. Dispatch: change event (bubbles: true)
-4. Dispatch: blur event (bubbles: true)
-```
-
-This triggers React's `onChange`, Vue's `v-model`, Angular's `ngModel`, and any other framework's change detection.
-
----
-
-## SPA Navigation
-
-Single-page applications change routes without full page reloads. The extension handles this with:
-
-- **MutationObserver** — Watches for DOM changes (new form elements injected) and re-scans with debouncing (200ms).
-- **popstate / hashchange listeners** — Re-scans on SPA route changes.
-- **Dropdown cleanup** — Open dropdowns are closed on navigation to prevent stale UI.
-
----
-
-## Authentication
-
-The extension authenticates to the Argon server the same way the desktop app does:
-
-### Password Login
-
-1. User enters username and master password in the popup.
-2. Extension sends `GetChallenge(username)` to the server.
-3. Derives `auth_key` from password + salt using Argon2id.
-4. Computes `verifier = SHA-256(auth_key)`, then `proof = HMAC-SHA256(verifier, challenge_nonce)`.
-5. Sends `Login(username, proof, challenge_id)`.
-6. Server verifies proof against stored verifier — returns session token.
-
-### Passkey / YubiKey Login
-
-1. User clicks "Sign in with Passkey" in the popup.
-2. Extension calls `BeginAuthentication(username)` to get WebAuthn options.
-3. Browser prompts for the security key (YubiKey tap, fingerprint, etc.).
-4. Extension sends the signed assertion to `FinishAuthentication`.
-5. Server verifies and returns session token.
-
-### Session Management
-
-- Sessions expire after a configurable timeout (default 15 minutes of inactivity).
-- A `chrome.alarms` timer checks inactivity every minute.
-- On lock, the session token is cleared and the popup shows the login screen.
-
----
-
-## Popup Features
-
-The toolbar popup provides full vault access when the inline autofill isn't sufficient:
-
-- **Credential search** — Search across all vaults by name or username.
-- **Password generator** — Customizable length, character sets, with copy-to-clipboard.
-- **Settings** — Server URL configuration, options page link.
-- **Lock** — Manual vault lock.
-
----
-
-## Permissions
-
-| Permission | Purpose |
-| --- | --- |
-| `activeTab` | Access the current tab's URL for credential matching |
-| `storage` | Persist server URL and extension settings |
-| `alarms` | Auto-lock timer |
-| `webRequest` | Detect navigation events for SPA handling |
-| `<all_urls>` (host) | Content script injection on all pages for form detection |
-
----
-
-## Security Considerations
-
-- **Credentials never stored in extension** — Decrypted usernames and passwords are received from the service worker, passed directly to `fillCredentials()`, and immediately discarded. They are not saved to variables, DOM attributes, local storage, or any persistent state.
-- **Origin-locked fetches** — The dropdown only fetches credentials for `window.location.href`. A malicious page cannot trick the extension into fetching credentials for a different origin.
-- **Closed Shadow DOM** — Page JavaScript cannot access injected elements or read credential data.
-- **textContent only** — All user data (names, usernames, URLs) is rendered via `textContent`, never `innerHTML`. This prevents XSS from malicious entry names.
-- **Content Security Policy** — The extension's CSP restricts script execution to its own bundled files.
+**The extension lost its settings after an update**: reload the extension from the saved folder, then link again.

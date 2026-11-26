@@ -1,153 +1,132 @@
 ---
 title: "Encryption"
-description: "How Argon encrypts and decrypts credentials — zero-knowledge envelope encryption"
+description: "How Argon keeps your vault unreadable to everyone but you, including the server"
 ---
 
-# Encryption & Decryption
+# How Argon Protects Your Data
 
-Argon uses a layered encryption scheme where the server never possesses the keys needed to decrypt vault data. Every secret is encrypted client-side before transmission and decrypted client-side after retrieval. The server is a dumb encrypted blob store.
+Everything you store in Argon is encrypted on your own device before it is sent anywhere. The server keeps the encrypted result and has no key that opens it. Decryption also happens on your device, after you unlock with your master password.
 
----
-
-## Key Derivation
-
-When a user registers, the desktop app derives cryptographic keys from their master password using **Argon2id** — a memory-hard key derivation function resistant to GPU and ASIC brute-force attacks.
-
-```text
-Master Password
-      |
-      v
-  Argon2id(password, salt, time=3, memory=64MB, threads=4)
-      |
-      v
-  auth_key (256-bit)
-      |
-      +---> SHA-256(auth_key) = auth_verifier   (sent to server for login proof)
-      |
-      +---> HKDF-SHA256(auth_key, "encryption") = encryption_key   (never leaves client)
-```
-
-| Derived Key | Purpose | Leaves Client? |
-| --- | --- | --- |
-| `auth_verifier` | Stored on server, used to verify login challenges | Yes (hash only) |
-| `encryption_key` | Encrypts/decrypts the user's private keys | **Never** |
-
-The master password itself is never transmitted. The `auth_verifier` is a SHA-256 hash of the auth key — the server stores this hash and uses it to verify HMAC challenge-response proofs during login. Even if the server database is stolen, the attacker gets a hash of a hash of an Argon2id derivation — computationally infeasible to reverse.
+This page explains what that means in practice, then lists the technical details for people who want them.
 
 ---
 
-## Key Pairs
+## The short version
 
-Each user has two asymmetric key pairs, generated client-side at registration:
-
-| Key Pair | Algorithm | Purpose |
-| --- | --- | --- |
-| **X25519** | Curve25519 Diffie-Hellman | Key exchange — used to create shared secrets for envelope encryption |
-| **Ed25519** | Edwards-curve Digital Signature | Signing — used to verify entry integrity and authorship |
-
-Both private keys are encrypted with `encryption_key` (derived from the master password) using **XChaCha20-Poly1305** before being uploaded to the server. The server stores:
-
-- `PublicKeyX25519` — plaintext (public keys are meant to be shared)
-- `PublicKeyEd25519` — plaintext
-- `EncryptedPrivateKeyX25519` — ciphertext (encrypted with user's encryption_key)
-- `EncryptedPrivateKeyEd25519` — ciphertext (encrypted with user's encryption_key)
+- **Your master password never leaves your device.** It is not sent to the server, not even in a hashed form.
+- **Each item has its own key.** A login, note, card or file is encrypted with a key made just for it.
+- **Sharing does not weaken anything.** When you share an item, its key is locked again for the other person's account. The item itself is not copied in readable form anywhere.
+- **The server cannot read your vault.** A copy of the server's database is a collection of encrypted items and locked keys.
+- **Losing your master password is serious.** Nobody, including your administrator, can reset it for you. Your [recovery kit](/tools/argon/authentication#the-recovery-kit) is the only way back in.
 
 ---
 
-## Envelope Encryption
+## What the server can and cannot see
 
-Every vault entry (login, note, card, identity, file) is encrypted with its own random **Data Encryption Key (DEK)**. The DEK is then wrapped (encrypted) to each user who should have access, creating an **envelope** per user.
-
-```text
-Vault Entry Creation:
-  1. Generate random DEK (256-bit)
-  2. Encrypt entry payload:  ciphertext = XChaCha20-Poly1305(DEK, plaintext)
-  3. Sign ciphertext:        signature = Ed25519.Sign(ciphertext)
-  4. For each authorized user:
-       a. X25519 key exchange:  shared_secret = X25519(sender_private, recipient_public)
-       b. Derive wrap key:      wrap_key = HKDF-SHA256(shared_secret, "envelope")
-       c. Wrap DEK:             encrypted_dek = XChaCha20-Poly1305(wrap_key, DEK)
-       d. Store envelope:       { user_id, encrypted_dek, dek_nonce, granter_public_key }
-```
-
-```text
-Vault Entry Retrieval:
-  1. Server returns: ciphertext, nonce, signature, envelope (for requesting user)
-  2. Client reconstructs shared secret:
-       shared_secret = X25519(my_private, granter_public_key)
-  3. Derive wrap key:  wrap_key = HKDF-SHA256(shared_secret, "envelope")
-  4. Unwrap DEK:       DEK = XChaCha20-Poly1305.Decrypt(wrap_key, encrypted_dek)
-  5. Decrypt payload:  plaintext = XChaCha20-Poly1305.Decrypt(DEK, ciphertext)
-  6. Verify signature: Ed25519.Verify(granter_public, ciphertext, signature)
-```
-
-### Why Envelope Encryption?
-
-- **Per-entry keys** — Compromising one DEK exposes one entry, not the entire vault.
-- **Efficient sharing** — To grant access, wrap the existing DEK to the new user's public key. No re-encryption of the (potentially large) payload.
-- **Revocation** — To revoke access, delete the user's envelope. They can no longer unwrap the DEK.
-- **Key rotation** — Rotate a DEK by re-encrypting the payload and issuing new envelopes, without changing any user's key pair.
-
----
-
-## Cipher Suite
-
-| Operation | Algorithm | Key Size | Nonce Size |
-| --- | --- | --- | --- |
-| Password hashing | Argon2id | 256-bit output | 128-bit salt |
-| Symmetric encryption | XChaCha20-Poly1305 | 256-bit | 192-bit |
-| Key exchange | X25519 (Curve25519) | 256-bit | N/A |
-| Key derivation | HKDF-SHA256 | 256-bit output | Context-dependent |
-| Signatures | Ed25519 | 256-bit | N/A |
-| Auth verification | HMAC-SHA256 | 256-bit | 256-bit nonce |
-| External file shares | AES-256-GCM | 256-bit | 96-bit |
-| Server-side secrets | XChaCha20-Poly1305 | 256-bit (HKDF from CA key) | 192-bit |
-
-**XChaCha20-Poly1305** is used for all vault encryption because:
-- 192-bit nonce eliminates nonce collision risk even with random generation
-- No padding oracle attacks (stream cipher + AEAD)
-- Constant-time implementation in Go's `golang.org/x/crypto`
-- Faster than AES-GCM on platforms without AES-NI hardware acceleration
-
-**AES-256-GCM** is used specifically for external file shares because the download page runs in a browser, and WebCrypto natively supports AES-GCM but not XChaCha20-Poly1305.
-
----
-
-## Server-Side Encryption
-
-Certain server-managed secrets (SMTP credentials, escrow keys) are encrypted at rest on the server. These use **XChaCha20-Poly1305** with a key derived from the CA private key:
-
-```text
-CA Private Key (EC P-256)
-      |
-      v
-  HKDF-SHA256(ca_key_pem, salt="argon-server-enc", info="server-data-encryption")
-      |
-      v
-  server_enc_key (256-bit)
-      |
-      v
-  XChaCha20-Poly1305(server_enc_key, plaintext_smtp_password)
-```
-
-This means:
-- The encryption key is deterministically derived from the CA key — no separate key storage.
-- If the CA key is compromised, server-side secrets are exposed (but vault data is not — vault encryption keys are derived from user passwords, not the CA key).
-- If the database file is stolen without the CA key, server-side secrets remain encrypted.
-
----
-
-## What the Server Sees
-
-| Data | Server Visibility |
+| Information | Can the server read it? |
 | --- | --- |
-| Vault entry payloads | Encrypted blob — **cannot decrypt** |
-| Entry DEKs | Wrapped in user envelopes — **cannot decrypt** |
-| User private keys | Encrypted with password-derived key — **cannot decrypt** |
-| User public keys | Plaintext (by design — public keys are not secret) |
-| Auth verifiers | SHA-256 hash of Argon2id output — **cannot reverse** |
-| SMTP passwords | Encrypted with CA-derived key — **can decrypt** (server needs to send email) |
-| Filenames, tags, metadata | Plaintext (for search/filter — future: encrypted metadata) |
-| Audit logs | Plaintext (operational necessity) |
+| Item contents (usernames, passwords, notes, card numbers, files) | No |
+| Names of attached files | No |
+| The keys that open your items | No |
+| Your private keys | No |
+| Your master password | No. The server never receives it |
+| Your username and email address | Yes |
+| Tags on items | Yes |
+| Names of files shared by external link | Yes |
+| Which vaults and items exist, who has access, and when things changed | Yes |
+| The activity log | Yes |
+| The outgoing mail password, if your administrator set one | Yes. The server needs it to send email |
 
-The server is designed so that a complete database dump — even with full disk access — yields no usable credentials. The only path to plaintext is through a user's master password.
+So an administrator, or someone who steals the server's disk, can see that you have 200 items in a vault and that you signed in on Tuesday. They cannot see what any of those items contain.
+
+---
+
+## From master password to keys
+
+When you create your account, the app turns your master password into keys using a deliberately slow calculation (Argon2id). The slowness is the point: it makes guessing passwords expensive even for an attacker with specialised hardware.
+
+```text
+Master password + a random value unique to your account
+        |
+        v
+   Argon2id  (64 MB of memory, 3 passes, 4 lanes)
+        |
+        v
+   Master key   (stays on your device)
+        |
+        +--> Sign-in key      proves to the server that you know the password
+        |
+        +--> Encryption key   locks and unlocks your private keys
+```
+
+The server stores only what it needs to check a sign-in. It uses a protocol called OPAQUE for that, which lets the server confirm you know the password without ever receiving the password or anything that could be used in its place. See [Authentication](/tools/argon/authentication).
+
+---
+
+## Your key pairs
+
+Your account has two key pairs, created on your device when you register:
+
+| Key pair | Used for |
+| --- | --- |
+| **X25519** | Locking item keys so that only you (or someone you share with) can open them |
+| **Ed25519** | Signing items you save, and proving who you are when you recover your account |
+
+The public halves are stored on the server so that other people can share with you. The private halves are encrypted with your encryption key before they are uploaded, so the server holds them only in locked form. A second locked copy, opened by your recovery key instead of your password, is what makes account recovery possible.
+
+---
+
+## How an item is encrypted
+
+```text
+Saving an item
+  1. Your device creates a random key for this item.
+  2. The item is encrypted with that key.
+  3. The item key is locked for each person who should have access,
+     using their public key.
+  4. The encrypted item and the locked keys are sent to the server.
+
+Opening an item
+  1. The server returns the encrypted item and your locked copy of its key.
+  2. Your device unlocks the item key with your private key.
+  3. Your device decrypts the item.
+```
+
+This design has practical consequences:
+
+- **One item at a time.** A leaked item key exposes one item, not a vault.
+- **Sharing is cheap and safe.** Granting access means locking the existing item key for one more person. Large files do not have to be encrypted again.
+- **Removing access is a deletion.** When someone's locked copy of a key is removed, they have nothing to open the item with.
+
+---
+
+## Files shared by link
+
+Files sent to someone outside Argon through an [external link](/tools/argon/sharing) are encrypted differently, because the recipient opens them in an ordinary web browser.
+
+The key is split in two. One half is kept by the server. The other half is the part of the link after the `#`, which browsers never send to a server. The file can only be decrypted by someone who has the full link, in their own browser. The server alone cannot open it, and neither can someone who has only the server's half.
+
+The file's name is visible to the server so that the download page can show it.
+
+---
+
+## Technical details
+
+| Purpose | Method |
+| --- | --- |
+| Turning the master password into a key | Argon2id, 64 MB memory, 3 iterations, 4 lanes, 16-byte random salt, 256-bit output |
+| Deriving the sign-in and encryption keys | HKDF-SHA256 from the master key, one label per key |
+| Password sign-in | OPAQUE (RFC 9807) with ristretto255 and SHA-512 |
+| Encrypting items, item keys and private keys | XChaCha20-Poly1305, 256-bit keys, 192-bit random nonces |
+| Locking an item key for a person | X25519 key agreement, then HKDF-SHA256 bound to that item |
+| Signatures | Ed25519 |
+| Files shared by external link | AES-256-GCM in the recipient's browser, 256-bit key split in two halves |
+| Outgoing mail password on the server | XChaCha20-Poly1305 with a key derived from the server's certificate authority key |
+
+Each encrypted item and each locked key is tied to the item it belongs to, so a locked key copied from one item cannot be used to open another.
+
+### What the server stores about your password
+
+Not the password, and not a hash of it. The server stores the random value used in the Argon2id step and an OPAQUE record. That record lets the server take part in a sign-in exchange that only succeeds when the other side knows the password. It does not let the server, or someone with a copy of the database, sign in as you.
+
+An attacker with the full database can still try to guess a weak master password offline, one Argon2id calculation per guess. A long, unique master password is what makes that hopeless.

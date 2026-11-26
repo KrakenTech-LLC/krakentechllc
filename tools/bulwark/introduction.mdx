@@ -14,7 +14,7 @@ description: "Active Directory Health Check & Compliance Auditing Engine"
 
 Bulwark is a standalone Active Directory health check and compliance auditing engine written in Go. It collects data from AD environments via LDAP and ADWS, evaluates over 100 built-in security rules, scores the domain on a 0–100 scale, and exports findings as JSON, XML, YAML, or interactive HTML reports.
 
-Bulwark ships as a single binary with both a TUI (terminal UI) and a full CLI. No installation, no database, no dependencies — just point it at a domain controller and run.
+Bulwark ships as a single binary with both a TUI (terminal UI) and a full CLI. It needs no installation, database or other dependencies. Run it against a domain controller with a domain account.
 
 ---
 
@@ -22,7 +22,7 @@ Bulwark ships as a single binary with both a TUI (terminal UI) and a full CLI. N
 
 | Capability | Description |
 | --- | --- |
-| **Health Check** | Comprehensive AD security assessment with 100\+ built-in rules |
+| **Health Check** | AD security assessment against 100\+ built-in rules |
 | **Scoring** | Global health score (0–100) with category sub-scores |
 | **Maturity Level** | Maturity rating derived from the global score |
 | **Supplemental Rules** | User-defined rules in YAML, JSON, or XML with LDAP fallback queries |
@@ -143,7 +143,7 @@ Output is written to `./bulwark.out/` by default, or a custom path via `--output
 
 ## Data Collection
 
-Bulwark collects comprehensive AD state data including:
+Bulwark collects the following AD data:
 
 | Category | Data Points |
 | --- | --- |

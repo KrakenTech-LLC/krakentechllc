@@ -7,177 +7,136 @@ description: "Argon — Self-Hosted Zero-Knowledge Team Password Manager"
 
 ![Argon](/images/rgon.png)
 
-Argon is a self-hosted, end-to-end encrypted password manager built for teams that refuse to trust a third party with their secrets. Every credential is encrypted client-side before it ever touches the wire. The server stores ciphertext it cannot decrypt — not during transit, not at rest, not ever.
+Argon is a password manager you run yourself. Your team's logins, notes, cards, keys and files are encrypted on each person's own device before they are stored, and the server only ever holds the encrypted result. Nobody who runs the server, and nobody who steals it, can read what is in a vault.
 
-**Single binary. BoltDB storage. mTLS transport. Zero knowledge.**
-
-Argon ships as a single Go binary for the server and a native desktop app (Wails v2) for every platform. No Electron, no cloud dependency, no subscription. Install it on your own infrastructure — airgapped, on-prem, or in the cloud — and own your secrets completely.
+It runs on your own hardware, needs no internet connection and has no subscription.
 
 ---
 
 ## Why Argon
 
-Most password managers ask you to trust their cloud. Argon asks you to trust math.
-
-- **Zero-knowledge architecture** — The server never sees plaintext credentials. All encryption and decryption happens on the client. The server stores opaque blobs it cannot read.
-- **Self-hosted** — Runs on your hardware, your network, your rules. No phone-home, no telemetry, no vendor lock-in.
-- **Airgap-ready** — Designed to operate in fully disconnected environments. No external DNS, no cloud APIs, no internet access required.
-- **Team-native** — Built from day one for teams: shared vaults, role-based access, groups, audit logging, and granular ACLs.
-- **mTLS everywhere** — Every connection between client and server uses mutual TLS with certificates issued by Argon's built-in Certificate Authority. No anonymous connections.
-- **No browser required** — Native desktop app, browser extension, and CLI. The browser extension works alongside the app, not instead of it.
+- **The server cannot read your data.** Encryption and decryption happen on your device. Your master password never leaves it.
+- **You host it.** One server program and one data folder, on a machine you control. It works on a network with no internet access at all.
+- **Made for teams.** Shared vaults, groups, roles, an activity log, and reports that show who can reach what.
+- **It works where you do.** A desktop app for macOS, Windows and Linux, a browser extension that fills logins and unlocks together with the app, a built-in SSH agent, and a command line tool for scripts.
+- **It helps you fix weak spots.** Reports for reused, weak, old and breached passwords, sites that should have two-factor authentication turned on, and passwords that are due to be changed.
 
 ---
 
-## Feature Overview
+## What is in the box
+
+| Piece | What it is for |
+| --- | --- |
+| **Server** | Stores everyone's encrypted vaults. One per team or organisation |
+| **Desktop app** | Where you manage your vault. One per computer |
+| **Browser extension** | Fills and saves logins on websites. Comes with the desktop app |
+| **Command line tool** | Gives secrets to scripts and Git, and creates accounts on the server |
+
+---
+
+## Get started
+
+<Steps>
+  <Step title="Set up the server">
+    Whoever looks after Argon for your team runs the server and creates the first administrator account. See [Install the Server](/tools/argon/install-server).
+  </Step>
+  <Step title="Install the desktop app">
+    Install the app, connect it to your server, confirm the server's fingerprint and sign in. See [Desktop App](/tools/argon/desktop-app).
+  </Step>
+  <Step title="Save your recovery kit">
+    It is shown once and is the only way back in if you forget your master password. See [Sign-in & Account Security](/tools/argon/authentication#the-recovery-kit).
+  </Step>
+  <Step title="Bring your passwords in">
+    Import from another password manager or your browser. See [Import & Export](/tools/argon/import-export).
+  </Step>
+  <Step title="Add the browser extension and link it">
+    Fill logins on websites, with the extension unlocking whenever the app is unlocked. See [Browser Extension](/tools/argon/browser-extension).
+  </Step>
+</Steps>
+
+---
+
+## Explore
 
 <Columns cols={3}>
-  <Card title="Encryption" icon="lock" href="/tools/argon/encryption">
-    Argon2id KDF, X25519 key exchange, XChaCha20-Poly1305 envelope encryption
+  <Card title="Install the Server" icon="server" href="/tools/argon/install-server">
+    Run the server, choose its address, create the first administrator, back up
   </Card>
 
-  <Card title="Access Control" icon="shield-halved" href="/tools/argon/access-control">
-    Teams, groups, roles, granular ACLs with bitmask permissions and expiring grants
-  </Card>
-
-  <Card title="Vault Management" icon="vault" href="/tools/argon/vaults">
-    Personal and team vaults, folders, tags, favorites, trash with soft-delete, entry versioning
-  </Card>
-
-  <Card title="File Sharing" icon="share-nodes" href="/tools/argon/sharing">
-    Share files with Argon users via envelope encryption or with anyone via zero-knowledge magic links
+  <Card title="Desktop App" icon="desktop" href="/tools/argon/desktop-app">
+    Install, first run, generators, email aliases, offline use, universal clipboard
   </Card>
 
   <Card title="Browser Extension" icon="puzzle-piece" href="/tools/argon/browser-extension">
-    Manifest V3 extension with inline autofill, form detection, and in-page credential picker
+    Fill and save logins, suggestions as you type, link to the desktop app
   </Card>
 
-  <Card title="Emergency Access & Recovery" icon="triangle-exclamation" href="/tools/argon/emergency-access">
-    Dead-man switch, escrow key wrapping, recovery keys, and automatic invite dispatch
+  <Card title="Vaults & Items" icon="vault" href="/tools/argon/vaults">
+    Logins, notes, cards, identities, SSH keys and files; folders, tags, trash
   </Card>
 
-  <Card title="Authentication & MFA" icon="fingerprint" href="/tools/argon/authentication">
-    Argon2id challenge-response, FIDO2/WebAuthn passkeys, YubiKey support, TOTP with backup codes
+  <Card title="Sharing" icon="share-nodes" href="/tools/argon/sharing">
+    Share items with your team, and send files to anyone with an encrypted link
   </Card>
 
-  <Card title="Audit & Compliance" icon="clipboard-list" href="/tools/argon/audit">
-    Tamper-evident audit log with signed entries, category filtering, and full actor attribution
+  <Card title="Teams, Users & Groups" icon="users" href="/tools/argon/access-control">
+    Organise people, assign roles, and share with groups
+  </Card>
+
+  <Card title="Sign-in & Account Security" icon="fingerprint" href="/tools/argon/authentication">
+    Master password, two-factor authentication, passkeys, Touch ID, recovery kit, sessions
+  </Card>
+
+  <Card title="Recovery & Emergency Access" icon="triangle-exclamation" href="/tools/argon/emergency-access">
+    Get back into your account, and plan for when you are unavailable
+  </Card>
+
+  <Card title="Security Reports" icon="chart-line" href="/tools/argon/security-reports">
+    Weak, reused, old and breached passwords, two-factor coverage, expiring items
+  </Card>
+
+  <Card title="Administrator Tools" icon="clipboard-list" href="/tools/argon/audit">
+    Activity log, offboarding, access reviews, account health, server settings
   </Card>
 
   <Card title="Import & Export" icon="file-import" href="/tools/argon/import-export">
-    Import from 10 password managers with auto-detection and deduplication, export to multiple formats
+    Import from ten password managers and browsers; export for backup or moving
   </Card>
 
-  <Card title="SSH Agent" icon="terminal" href="/tools/argon/ssh-agent">
-    Built-in SSH agent serves keys from your vault — private keys never touch disk
+  <Card title="SSH Keys & Agent" icon="terminal" href="/tools/argon/ssh-agent">
+    Keep SSH keys in your vault and use them from ssh and git
   </Card>
 
-  <Card title="Mobile & CLI" icon="mobile" href="/tools/argon/clients">
-    Desktop app (macOS, Windows, Linux), browser extension, CLI admin tool, mobile apps (coming soon)
+  <Card title="Command Line Tool" icon="code" href="/tools/argon/clients">
+    Secrets for scripts and deployments, and passwords for Git
+  </Card>
+
+  <Card title="Encryption" icon="lock" href="/tools/argon/encryption">
+    How your data is protected, and what the server can and cannot see
   </Card>
 </Columns>
 
 ---
 
-## Quick Start
-
-### Build the server
-
-```bash
-git clone https://github.com/KrakenTech-LLC/argon.git
-cd argon
-go build -o argon-server ./server/cmd/argon-server/
-```
-
-### Build the desktop app
-
-```bash
-cd gui
-wails build
-```
-
-The compiled binary is in `gui/build/bin/`.
-
-### First run
-
-```bash
-./argon-server --data /var/lib/argon
-```
-
-On first launch, Argon initializes its Certificate Authority, generates the server TLS certificate, and creates the BoltDB database. The first user to register is automatically granted admin privileges.
-
-### Default listeners
-
-| Service | Default Address | Description |
-| --- | --- | --- |
-| gRPC (mTLS) | `:50051` | Primary API — desktop app and CLI connect here with mutual TLS |
-| gRPC-Web (TLS) | `:50052` | Browser extension and share download pages connect here |
-
-### Environment variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `ARGON_GRPC_ADDR` | `:50051` | gRPC listen address |
-| `ARGON_DATA_DIR` | `./data` | Database and CA storage directory |
-| `ARGON_TLS_HOSTS` | `localhost` | Comma-separated hostnames/IPs for the server TLS certificate |
-| `ARGON_SESSION_EXPIRY` | `24h` | Session token lifetime |
-| `ARGON_RATE_LIMIT` | `10` | Requests per second per client |
-| `ARGON_RATE_BURST` | `20` | Rate limiter burst allowance |
-| `ARGON_PUBLIC_URL` | (derived) | Public base URL for share links (e.g., `https://argon.corp.local:50052`) |
-
----
-
-## Architecture
+## How the pieces connect
 
 ```text
-                Desktop App                    Browser Extension
-                (Wails v2)                     (Manifest V3)
-                    |                               |
-                    | mTLS (port 50051)             | TLS (port 50052)
-                    |                               |
-                    v                               v
-            +----------------------------------------------+
-            |              Argon Server (Go)                |
-            |                                              |
-            |  +-----------+  +----------+  +----------+   |
-            |  |  Auth     |  |  Vault   |  |  Share   |   |
-            |  |  Service  |  |  Service |  |  Service |   |
-            |  +-----------+  +----------+  +----------+   |
-            |  +-----------+  +----------+  +----------+   |
-            |  |  Team     |  |  Admin   |  |  Passkey |   |
-            |  |  Service  |  |  Service |  |  Service |   |
-            |  +-----------+  +----------+  +----------+   |
-            |  +-----------+  +----------+  +----------+   |
-            |  |  Emergency|  |  Sync    |  |  Audit   |   |
-            |  |  Service  |  |  Service |  |  Service |   |
-            |  +-----------+  +----------+  +----------+   |
-            |                                              |
-            |  +-----------------------------------------+ |
-            |  |        Built-in Certificate Authority   | |
-            |  +-----------------------------------------+ |
-            |  +-----------------------------------------+ |
-            |  |           BoltDB (bbolt)                | |
-            |  +-----------------------------------------+ |
-            +----------------------------------------------+
+   Desktop app                       Browser extension
+        |                                    |
+        |  port 50051                        |  port 50052
+        |  (encrypted connection)            |  (encrypted connection)
+        v                                    v
+   +-------------------------------------------------+
+   |                  Argon server                   |
+   |                                                 |
+   |   Accounts, teams and groups                    |
+   |   Encrypted vaults, items and attachments       |
+   |   Activity log                                  |
+   |   Its own certificate authority                 |
+   +-------------------------------------------------+
+
+   Desktop app  <---- link on the same computer ---->  Browser extension
+                 (server address, and unlocking together)
 ```
 
-### Components
-
-| Component | Technology | Purpose |
-| --- | --- | --- |
-| **Server** | Go, gRPC, BoltDB | All business logic, encrypted storage, certificate management |
-| **Desktop App** | Wails v2 (Go \+ vanilla JS) | Native app, all crypto operations happen here |
-| **Browser Extension** | Manifest V3, vanilla JS | Autofill, inline credential picker, passkey auth |
-| **CLI** | Go | Server administration, user management, backup/restore |
-| **Transport** | mTLS (gRPC) \+ TLS (gRPC-Web) | Mutual authentication on desktop, TLS on browser |
-
-### Dependencies
-
-| Module | Purpose |
-| --- | --- |
-| `go.etcd.io/bbolt` | Embedded key-value store (BoltDB) |
-| `google.golang.org/grpc` | RPC framework |
-| `google.golang.org/protobuf` | Protocol buffer serialization |
-| `golang.org/x/crypto` | Argon2id, XChaCha20-Poly1305, HKDF, X25519 |
-| `github.com/oklog/ulid/v2` | Time-sortable unique identifiers |
-| `github.com/improbable-eng/grpc-web` | gRPC-Web wrapper for browser access |
-| `github.com/wailsapp/wails/v2` | Native desktop app framework |
+Every connection to the server is encrypted and checked against the server's own certificate, which each person confirms once by comparing a fingerprint. Inside that connection, vault contents are already encrypted with keys the server does not have.

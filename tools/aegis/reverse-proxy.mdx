@@ -5,7 +5,7 @@ description: "NPM-equivalent reverse proxy capabilities in Aegis"
 
 # Reverse Proxy
 
-Aegis provides a full-featured reverse proxy engine as a drop-in replacement for Nginx Proxy Manager. All proxy configuration is managed through the admin UI and stored in SQLite.
+Aegis provides a reverse proxy engine as a drop-in replacement for Nginx Proxy Manager. All proxy configuration is managed through the admin UI and stored in SQLite.
 
 ![Image](/images/image-55.png)
 
@@ -46,7 +46,7 @@ Each policy is configured per proxy host. Unhealthy upstreams (as determined by 
 
 ## SSL/TLS
 
-Aegis supports two certificate sources:
+For every certificate source and its settings, see [Certificates](/tools/aegis/certificates).
 
 ### Let's Encrypt (Automatic)
 
@@ -62,17 +62,11 @@ Aegis supports two certificate sources:
 
 ### HSTS Configuration
 
-Per-host HSTS headers with configurable:
-
-- `max-age` duration
-- `includeSubDomains` directive
-- `preload` directive
+Each host sets its own HSTS `max-age` duration and `includeSubDomains` and `preload` directives.
 
 ---
 
 ## Proxy Host Configuration
-
-Each proxy host supports the following settings:
 
 | Setting | Description |
 | --- | --- |
@@ -94,8 +88,4 @@ Each proxy host supports the following settings:
 
 ## Health Checks
 
-Active health checks probe each upstream backend at a configurable interval:
-
-- **Path** — HTTP path to check (e.g., `/health`)
-- **Interval** — Time between checks
-- **Behavior** — Unhealthy upstreams are removed from the load balancer rotation and re-added when they recover
+Active health checks request a configurable HTTP path (e.g., `/health`) on each upstream backend at a configurable interval. Unhealthy upstreams are removed from the load balancer rotation and re-added when they recover.

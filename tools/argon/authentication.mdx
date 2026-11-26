@@ -1,211 +1,141 @@
 ---
-title: "Authentication"
-description: "Argon2id challenge-response, FIDO2 passkeys, YubiKey, and MFA"
+title: "Sign-in & Account Security"
+description: "Your master password, two-factor authentication, passkeys, biometric unlock, the recovery kit and your active sessions"
 ---
 
-# Authentication
+# Sign-in & Account Security
 
-Argon supports multiple authentication methods: password-based challenge-response using Argon2id, FIDO2/WebAuthn passkeys (including YubiKey hardware security keys), and TOTP-based multi-factor authentication.
-
----
-
-## Password Authentication
-
-Argon never transmits the master password. Instead, it uses a challenge-response protocol where the client proves knowledge of the password without revealing it.
-
-### Login Flow
-
-```text
-Client                                         Server
-  |                                               |
-  |--- GetChallenge(username) ------------------->|
-  |                                               |  Generate random nonce (32 bytes)
-  |                                               |  Store as pending challenge (5 min expiry)
-  |<-- { argon2_salt, challenge_nonce, id } ------|
-  |                                               |
-  |  auth_key = Argon2id(password, salt)          |
-  |  verifier = SHA-256(auth_key)                 |
-  |  proof    = HMAC-SHA256(verifier, nonce)      |
-  |                                               |
-  |--- Login(username, proof, challenge_id) ----->|
-  |                                               |  Retrieve stored verifier for user
-  |                                               |  Compute expected = HMAC-SHA256(stored_verifier, nonce)
-  |                                               |  Compare proof == expected (constant-time)
-  |                                               |  If match: create session
-  |<-- { session_token, user_id } ----------------|
-```
-
-### What the Server Stores
-
-The server stores `auth_verifier = SHA-256(auth_key)`, where `auth_key = Argon2id(password, salt)`. This is a hash of a hash of an Argon2id derivation. To reverse it, an attacker would need to:
-
-1. Brute-force the SHA-256 hash to recover `auth_key`.
-2. Brute-force the Argon2id derivation to recover the password.
-
-With Argon2id parameters (time=3, memory=64MB, threads=4), this is computationally infeasible even with a full database dump.
+Everything here is about protecting your own account. The settings are in the desktop app under **Settings > Security**.
 
 ---
 
-## FIDO2 / WebAuthn Passkeys
+## Your master password
 
-Argon supports passwordless authentication using FIDO2-compliant authenticators — platform authenticators (Touch ID, Windows Hello, Android biometrics) and roaming authenticators (YubiKey, Titan Security Key).
+Your master password is the one password you have to remember. It does two jobs: it proves who you are to the server, and it unlocks the keys that decrypt your vault.
 
-### Registration
+- **It never leaves your device.** Argon signs you in with a method (OPAQUE) that proves you know the password without sending it, or anything equivalent to it, to the server.
+- **Nobody can reset it for you.** Your administrator cannot see it or replace it. If you forget it, your [recovery kit](#the-recovery-kit) is the only way back.
+- **Make it long.** At least 8 characters are required. A sentence or several unrelated words is far better.
 
-```text
-Client                                         Server
-  |                                               |
-  |--- BeginRegistration() ---------------------->|
-  |                                               |  Generate challenge (32 random bytes)
-  |                                               |  Build PublicKeyCredentialCreationOptions:
-  |                                               |    rp: { id, name }
-  |                                               |    pubKeyCredParams: ES256, RS256
-  |                                               |    attestation: "none"
-  |                                               |    authenticatorSelection:
-  |                                               |      residentKey: "preferred"
-  |                                               |      userVerification: "preferred"
-  |<-- { challenge_id, options_json } ------------|
-  |                                               |
-  |  credential = navigator.credentials.create()  |
-  |  (YubiKey tap / fingerprint / PIN prompt)     |
-  |                                               |
-  |--- FinishRegistration(challenge_id, cred) --->|
-  |                                               |  Verify challenge match
-  |                                               |  Extract public key from attestation
-  |                                               |  Store PasskeyCredential:
-  |                                               |    credential_id, public_key,
-  |                                               |    sign_count, transport, device_name
-  |<-- { ok } -----------------------------------|
-```
+### Too many wrong attempts
 
-### Authentication
+After five failed sign-ins in a row, the account is locked for one minute. Each further failure doubles the wait, up to 15 minutes. The count clears after an hour without failures. This applies to wrong passwords and wrong two-factor codes alike.
 
-```text
-Client                                         Server
-  |                                               |
-  |--- BeginAuthentication(username) ------------>|
-  |                                               |  Look up user's registered passkeys
-  |                                               |  Generate challenge
-  |                                               |  Build PublicKeyCredentialRequestOptions:
-  |                                               |    allowCredentials: [registered keys]
-  |                                               |    userVerification: "preferred"
-  |<-- { challenge_id, options_json } ------------|
-  |                                               |
-  |  assertion = navigator.credentials.get()      |
-  |  (YubiKey tap / fingerprint / PIN prompt)     |
-  |                                               |
-  |--- FinishAuthentication(challenge_id, cred) ->|
-  |                                               |  Verify challenge match
-  |                                               |  Verify assertion signature
-  |                                               |  Check sign count (cloning detection)
-  |                                               |  Create session
-  |<-- { session_token, user_id } ----------------|
-```
+### Change your master password
 
-### Supported Authenticators
+**Settings > Security > Security > Change Master Password.** Enter your current password and a new one.
 
-| Authenticator | Transport | Resident Keys | User Verification |
-| --- | --- | --- | --- |
-| **YubiKey 5 Series** | USB, NFC | Yes (FIDO2) | PIN |
-| **YubiKey 5 Bio** | USB | Yes | Fingerprint |
-| **YubiKey Security Key** | USB, NFC | Limited | PIN |
-| **Apple Touch ID / Face ID** | Platform | Yes | Biometric |
-| **Windows Hello** | Platform | Yes | PIN / Biometric |
-| **Android Biometric** | Platform | Yes | Fingerprint / Face |
-| **Google Titan Key** | USB, NFC, BLE | Yes | Touch |
+Changing it:
 
-### Algorithm Support
+- Signs you out on every other device and browser
+- Gives you a **new recovery kit**. The old recovery key stops working, so save the new one
+- May turn off biometric unlock, which you can turn on again
 
-| Algorithm | COSE ID | Description |
-| --- | --- | --- |
-| **ES256** | -7 | ECDSA with SHA-256 on P-256 (preferred, supported by all modern authenticators) |
-| **RS256** | -257 | RSASSA-PKCS1-v1_5 with SHA-256 (legacy support) |
-
-### Passkey Management
-
-Users can manage their registered passkeys from the desktop app:
-
-- **List** — View all registered authenticators with device name, transport type, last used date.
-- **Rename** — Change the device name label (e.g., "Work YubiKey", "iPhone 15").
-- **Revoke** — Permanently disable a passkey. Revoked keys cannot authenticate.
+Your items do not need to be re-encrypted and nothing in your vault changes.
 
 ---
 
-## Multi-Factor Authentication (MFA)
+## Two-factor authentication
 
-Argon supports TOTP (Time-based One-Time Password) as a second factor alongside password authentication.
+With two-factor authentication on, signing in needs your master password and a six-digit code from an authenticator app on your phone.
 
-### Setup
+### Turn it on
 
-1. User enables MFA from their security settings.
-2. Server generates a 160-bit (20-byte) random TOTP secret and stores it as `MFAPendingSecret` (not yet active).
-3. Server returns the base32-encoded secret, the `otpauth://` URI, and a 256x256 QR code PNG.
-4. User scans the QR code with an authenticator app (Google Authenticator, Authy, 1Password, etc.).
-5. User enters the current 6-digit code to confirm setup.
-6. Server verifies the code against `MFAPendingSecret`, then promotes it to `MFASecret` and sets `MFAEnabled = true`.
-7. Server generates 8 one-time backup codes and returns them. Plaintext codes are shown **once** — the server stores only their SHA-256 hashes.
+1. Open **Settings > Security > Security** and press **Enable MFA**.
+2. Scan the QR code with an authenticator app (any app that supports standard time-based codes), or type in the setup secret.
+3. Enter the code the app shows and press **Verify**.
+4. Save the eight **backup codes** that appear. They are shown once.
 
-### TOTP Parameters
+### Backup codes
 
-| Parameter | Value |
+Each backup code works once, in place of a code from your phone. Keep them somewhere safe and separate from your phone, such as with your recovery kit. They are how you sign in if you lose the phone.
+
+### Turn it off
+
+Press **Disable MFA** and enter a current code from your authenticator app. A backup code is not accepted for this, so someone who finds your backup codes cannot switch two-factor off.
+
+---
+
+## Unlock with Touch ID or Windows Hello
+
+Typing a long master password every time the vault locks gets tiring. **Biometric Unlock** lets you unlock with your fingerprint or face instead.
+
+Turn it on under **Settings > Security > Security**: enter your master password once and press **Enable**.
+
+| System | Method |
 | --- | --- |
-| **Algorithm** | HMAC-SHA1 (RFC 6238) |
-| **Digits** | 6 |
-| **Period** | 30 seconds |
-| **Window** | +/- 1 period (accepts codes from 30s ago through 30s ahead) |
-| **Issuer** | `KrakenTech` |
-| **Label** | `Argon:{username}` |
+| macOS | Touch ID |
+| Windows | Windows Hello |
+| Linux | Your system's authentication prompt |
 
-### Login with MFA
+After that:
 
-After successful password authentication, if MFA is enabled, the server requires a TOTP code before issuing a session token. The `totp_code` field is included in the `LoginRequest`:
+- When the vault locks, the app offers the biometric prompt as soon as you come back to it. Start typing to use your password instead.
+- After a full sign-out, the sign-in screen offers **Sign in with Touch ID** (or your system's method). Two-factor authentication still applies.
 
-```text
-Password login succeeds → Server checks MFAEnabled
-  → If no totp_code provided: return MFARequired = true (no session token)
-  → Client prompts for TOTP code
-  → Client resubmits login with totp_code
-  → Server validates TOTP code (or backup code as fallback)
-  → Session token issued
-```
-
-### Backup Codes
-
-On MFA setup, Argon generates 8 one-time backup codes:
-
-- Character set: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 characters, excluding ambiguous `I`, `O`, `1`, `0`)
-- Length: 8 characters each
-- Storage: SHA-256 hashed (server never stores plaintext)
-- Usage: Each code can be used exactly once in place of a TOTP code
-- Consumed codes are removed from the stored hash list via constant-time comparison
-
-### Disabling MFA
-
-Disabling MFA requires a valid TOTP code from the currently active secret. This prevents an attacker with a stolen session from stripping MFA. On disable, `MFASecret`, `MFAPendingSecret`, and `MFABackupCodes` are all cleared.
+On a Mac, the saved credential is tied to the fingerprints enrolled at the time. Adding or removing a fingerprint in macOS turns biometric unlock off until you enable it again.
 
 ---
 
-## Session Management
+## Passkeys
 
-| Property | Description |
-| --- | --- |
-| **Token format** | Cryptographically random 256-bit session ID |
-| **Storage** | Server-side in BoltDB (`sessions` bucket) |
-| **Lifetime** | Configurable via `ARGON_SESSION_EXPIRY` (default 24h) |
-| **Binding** | Session is bound to client certificate fingerprint (mTLS) or IP + User-Agent (gRPC-Web) |
-| **Revocation** | Explicit logout deletes the session record |
-| **Cleanup** | Background job periodically purges expired sessions |
+A passkey lets you sign in to the [browser extension](/tools/argon/browser-extension) with a security key or your device's fingerprint reader, without typing your username and password to the server.
 
-### Certificate-Bound Sessions (Desktop App)
+- **Register** a passkey in the extension's settings, under **Passkeys**. Give it a name you will recognise, such as "Work YubiKey".
+- **Sign in** by pressing **Sign in with Passkey** in the extension popup. A page on your Argon server opens and your browser asks for the passkey.
+- **Remove** a passkey from the same settings page. A removed passkey stops working immediately.
 
-When the desktop app connects via mTLS, the session is bound to the client certificate's fingerprint. If a different certificate presents the same session token, the server rejects the request. This prevents session token theft — the stolen token is useless without the corresponding private key.
+Two things to know:
+
+- **You still need your master password to unlock the vault.** A passkey proves who you are to the server. Your vault is encrypted with a key that only your master password produces.
+- **The server must be reached by name over `https`.** Browsers do not allow passkeys for a bare IP address.
+- **A passkey sign-in does not ask for an authenticator code.** The passkey is itself a second factor: something you hold, plus the master password you still need to unlock.
+
+Security keys such as YubiKey, and built-in authenticators such as Touch ID and Windows Hello, both work.
 
 ---
 
-## Rate Limiting
+## The recovery kit
 
-Authentication endpoints are rate-limited to prevent brute-force attacks:
+When your account is created you are shown a **recovery kit**: your server, your username and a recovery key that looks like `ARGON-XXXXX-XXXXX-…`.
 
-- **Per-client** rate limiting based on IP address.
-- Configurable via `ARGON_RATE_LIMIT` (default 10 req/s) and `ARGON_RATE_BURST` (default 20).
-- Failed login attempts are logged in the audit trail with the attacker's IP.
+It is shown **once**. Press **Save as file…** or **Copy key** and keep it somewhere offline: printed in a safe, or in a different password manager. Do not keep the only copy inside your Argon vault.
+
+### Use it to get back in
+
+1. On the sign-in or unlock screen, press **Forgot password? Use recovery key**.
+2. Enter your recovery key and a new master password.
+3. Press **Reset Password**.
+
+Your vault is kept exactly as it was. Recovering:
+
+- Signs you out everywhere
+- Gives you a **new recovery kit** and retires the old key
+- Leaves two-factor authentication on
+
+You are also given a new recovery kit whenever you change your master password.
+
+<Warning>
+If you lose both your master password and your recovery key, your vault cannot be opened by anyone. That is the price of the server never having your keys.
+</Warning>
+
+---
+
+## Active sessions
+
+**Settings > Security > Sessions** lists everywhere your account is signed in: this computer, other computers, and browser extensions (shown as "Browser extension").
+
+- Press **Sign out** next to a session to end it.
+- Press **Sign out everywhere else** to keep only the one you are using.
+
+A sign-in lasts 24 hours unless your administrator changed it, after which you are asked to sign in again.
+
+---
+
+## Locking
+
+The desktop app locks the vault after 15 minutes without activity and when the computer sleeps or its screen is locked. A locked vault has no keys in memory; unlocking needs your master password or biometric unlock.
+
+Change the timing under **Settings > General > Preferences**: 1, 5, 15 or 30 minutes, 1 hour, or never. Lock immediately at any time with **Cmd+L** or **Ctrl+L**.
+
+On Windows the app locks when the computer sleeps, but not when you lock the screen with Win+L. Use **Ctrl+L** in Argon, or a short idle timeout, if that matters to you.

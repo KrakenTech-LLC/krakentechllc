@@ -90,23 +90,13 @@ Header values and URLs support `${variable}` placeholders that are substituted a
 
 Every transform rule can optionally include one or more conditions using the same condition engine as [Custom WAF Rules](./custom-rules). Conditions use AND logic — all conditions must match for the transform to execute.
 
-This enables patterns like:
+Use conditions to set `X-Forwarded-User` only when a valid OAuth session is present, rewrite paths only for specific User-Agent strings, add CORS headers only for requests from allowed origins, or redirect HTTP to HTTPS only for non-API paths.
 
-- Set `X-Forwarded-User` only when a valid OAuth session is present
-- Rewrite paths only for specific User-Agent strings
-- Add CORS headers only for requests from allowed origins
-- Redirect HTTP to HTTPS only for non-API paths
-
-Response-phase transforms can also condition on response properties:
-
-- Remove `Server` header only when the response status is 2xx
-- Add `Cache-Control` only when `Content-Type` matches a specific pattern
+Response-phase transforms can also condition on response properties, for example removing the `Server` header only when the response status is 2xx, or adding `Cache-Control` only when `Content-Type` matches a specific pattern.
 
 ---
 
 ## Path Rewriting
-
-Path rewriting supports two modes:
 
 ### Literal Replacement
 

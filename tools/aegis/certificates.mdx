@@ -58,7 +58,7 @@ AEGIS_SSL_CACHE_DIR=/var/lib/aegis/ssl aegis run
 
 ## Cloudflare Origin CA
 
-Aegis can request Cloudflare Origin CA certificates directly through the Cloudflare API. This is ideal when Aegis sits behind Cloudflare's proxy, where Let's Encrypt HTTP-01 challenges may not reach the origin server.
+Aegis can request Cloudflare Origin CA certificates directly through the Cloudflare API. Use it when Aegis sits behind Cloudflare's proxy, where Let's Encrypt HTTP-01 challenges may not reach the origin server.
 
 ### How It Works
 
@@ -144,7 +144,7 @@ POST /api/v1/certificates
 
 ## Assigning Certificates to Hosts
 
-Certificates are assigned to proxy hosts through the host configuration:
+Certificates are assigned to proxy hosts through the host configuration.
 
 ### Let's Encrypt
 
@@ -230,7 +230,7 @@ Aegis generates its own **local Certificate Authority** on first run. This CA is
 
 All self-signed certificates are issued by the local CA, so trusting the single CA certificate on your OS or browser automatically trusts all Aegis-generated certificates.
 
-### Why Trust the CA?
+### Browser Certificate Warnings
 
 When you first access the Aegis admin UI at `https://127.0.0.1:9443`, your browser will show a certificate warning because the self-signed certificate is not trusted by default. You can either click through the warning each time, or trust the Aegis local CA once to permanently eliminate the warning.
 
@@ -288,8 +288,6 @@ sudo update-ca-trust
 2. Import `aegis-local-ca.crt` under the Authorities tab
 3. Check "Trust this CA to identify websites"
 
-After installation, the browser/OS will trust all certificates signed by the Aegis local CA without showing warnings.
-
 ### Certificate Renewal
 
 | Certificate | Validity | Renewal |
@@ -311,13 +309,11 @@ When a TLS handshake arrives, Aegis selects the certificate in this order:
 3. **Autocert** — attempt Let's Encrypt certificate retrieval (for hosts with `ssl_mode: letsencrypt`)
 4. **Self-signed fallback** — generate a self-signed certificate covering all configured domains
 
-This ensures every TLS connection receives a certificate, even if the preferred source is unavailable.
-
 ---
 
 ## Private Key Encryption
 
-All private keys are encrypted at rest using AES-256-GCM:
+All private keys are encrypted at rest using AES-256-GCM.
 
 - **Key source** — provided via `AEGIS_SSL_KEY` (64-char hex string) or auto-generated on first run
 - **Auto-generated keys** are stored in the SQLite `settings` table
@@ -340,8 +336,6 @@ All private keys are encrypted at rest using AES-256-GCM:
 ---
 
 ## Host SSL Settings
-
-Each proxy host supports these SSL-related settings:
 
 | Setting | Description |
 | --- | --- |

@@ -73,7 +73,7 @@ On non-Linux platforms, the DDoS service returns a stub message indicating the f
 
 ### Kernel-Level Filtering (XDP)
 
-The XDP program `aegis_xdp_filter` attaches directly to the network interface and processes every inbound packet:
+The XDP program `aegis_xdp_filter` attaches directly to the network interface and processes every inbound packet in this order.
 
 1. **Check enable state** — reads `config_map[0]`; if disabled, returns `XDP_PASS`
 2. **Parse Ethernet/IP headers** — extracts source IP, destination IP, protocol
@@ -145,9 +145,8 @@ Rate limit rules are not independently represented in the kernel. Instead, the s
 
 - Start with the configured `DefaultPPS`
 - For each enabled `rate_limit` rule with a `packets_per_second` value \> 0: take the minimum
-- The strictest enabled rule wins
 
-This means:
+**Effects:**
 
 - Adding a stricter `rate_limit` rule changes the kernel threshold immediately
 - Adding a looser rule has no effect if a stricter enabled rule already exists
@@ -164,9 +163,7 @@ Same architecture as `rate_limit`. The service computes one effective SYN/sec th
 
 ## Rule Lifecycle
 
-Every time a DDoS rule is created, updated, or deleted:
-
-1. The service reloads all rules from the database
+1. Every time a DDoS rule is created, updated, or deleted, the service reloads all rules from the database
 2. Recomputes effective global thresholds (minimum across all enabled rules \+ default)
 3. Writes updated values into the kernel `config_map`
 4. For `ip_ban` and `/32` `cidr_ban` rules: syncs the `ban_map` directly
@@ -218,21 +215,14 @@ When the kernel drops a packet due to rate or SYN threshold violations, it emits
 
 ### Event Sampling
 
-To reduce ring buffer overhead on high-traffic deployments:
+Events are sampled to reduce ring buffer overhead on high-traffic deployments.
 
 - **Drop events**: Emitted every 100th dropped packet per ban entry
 - **Pass events**: Sampled at the configurable `event_sample_rate` (default: 1 in 1,000)
 
 ### Event Data
 
-Each event includes:
-
-- Source and destination IP
-- Source and destination port
-- Protocol (TCP, UDP, other)
-- Event type
-- Packets in current window
-- Drop count
+Each event records the source and destination IP and port, the protocol (TCP, UDP, other), the event type, the packets in the current window, and the drop count.
 
 Events are stored in SQLite with automatic retention cleanup (1 hour default).
 
@@ -333,4 +323,4 @@ The admin dashboard displays a live traffic chart with a 5-minute window showing
 | IPv6 | Not supported (IPv4 only) |
 | Platform | Linux only (stub on macOS/Windows) |
 
-The UI is currently more expressive than the kernel implementation. Multiple `rate_limit` or `syn_limit` rules are collapsed into a single effective global threshold (the strictest enabled value). This means individual rules serve as policy definitions that influence the global kernel enforcement, not as independent kernel-level filter objects.
+The UI is currently more expressive than the kernel implementation. Multiple `rate_limit` or `syn_limit` rules are collapsed into a single effective global threshold (the strictest enabled value).

@@ -180,17 +180,20 @@
             "tab": "Argon",
             "pages": [
               "tools/argon/introduction",
-              "tools/argon/encryption",
-              "tools/argon/access-control",
+              "tools/argon/install-server",
+              "tools/argon/desktop-app",
+              "tools/argon/browser-extension",
               "tools/argon/vaults",
               "tools/argon/sharing",
-              "tools/argon/browser-extension",
+              "tools/argon/access-control",
               "tools/argon/authentication",
               "tools/argon/emergency-access",
+              "tools/argon/security-reports",
               "tools/argon/audit",
               "tools/argon/import-export",
               "tools/argon/ssh-agent",
-              "tools/argon/clients"
+              "tools/argon/clients",
+              "tools/argon/encryption"
             ]
           },
           {

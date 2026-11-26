@@ -1,0 +1,162 @@
+---
+title: "Desktop App"
+description: "Install the Argon desktop app, connect it to your server, and find your way around"
+---
+
+# Desktop App
+
+The desktop app is where you keep and manage your vault. It runs on macOS, Windows and Linux. All encryption happens inside it; the server only ever receives the encrypted result.
+
+---
+
+## Install
+
+| System | What you get | How to install |
+| --- | --- | --- |
+| **macOS** | `Argon.app` | Drag it into your **Applications** folder and open it from there |
+| **Windows** | An installer, or `argon.exe` | Run the installer, or put `argon.exe` somewhere permanent and start it |
+| **Linux** | An AppImage, `.deb` or `.rpm` | Install the package for your distribution, or make the AppImage executable and run it |
+
+If macOS says it cannot check the app for malicious software, right-click the app, choose **Open**, then **Open** again. You only have to do this once.
+
+Keep the app in one place once you have opened it. If you link a browser extension to it, browsers remember where the app is.
+
+---
+
+## First run
+
+### 1. Connect to your server
+
+The app opens on **Connect to Argon Server**. Enter the address your administrator gave you, for example `argon.example.com` or `10.0.0.5`, and press **Connect**. Leave off `https://`. The port is 50051 unless your administrator says otherwise, in which case add it: `argon.example.com:6001`.
+
+### 2. Confirm the server's identity
+
+The first time you connect to a server, the app shows **Verify Server Identity** with a long fingerprint.
+
+Compare it, character by character, with the fingerprint your administrator gave you. Press **Trust This Server** only if they match. This is what stops someone on the network from pretending to be your server.
+
+The app remembers the server after that. If the server's identity ever changes, the app refuses to connect and tells you. Ask your administrator before doing anything else.
+
+### 3. Sign in
+
+Enter your username and master password and press **Sign In**. If your account uses two-factor authentication, you are asked for the code from your authenticator app next.
+
+If the server is brand new, you see **Create Administrator Account** instead. The first account becomes the server's administrator. See [Install the Server](/tools/argon/install-server#create-the-first-administrator).
+
+### 4. Save your recovery kit
+
+A new account is shown a recovery kit: your server, username and a recovery key that starts with `ARGON-`. It is shown once.
+
+Press **Save as file…** or **Copy key**, store it somewhere offline, tick the box to confirm, and continue. It is the only way back into your account if you forget your master password. Nobody can reset it for you.
+
+---
+
+## Finding your way around
+
+Three sections run along the top:
+
+| Section | What is there |
+| --- | --- |
+| **Dashboard** | Your vaults and everything in them |
+| **Tools** | The password, passphrase and username generators, and email aliases |
+| **Analysis** | Health checks on your passwords and keys. See [Security Reports](/tools/argon/security-reports) |
+
+The top bar also has search, a notifications bell and a connection indicator. **Settings** and **Logout** are under the Argon logo at the bottom of the sidebar.
+
+### Dashboard
+
+The sidebar lists **Favorites** and **Trash**, then your **Vaults**, **SSH Keys**, **Folders** and **Tags**. Pick one to show its items on the right. The filter row narrows the list by type: credentials, passkeys, secure notes, SSH keys, cards, identities and files.
+
+Press **+** to add an item. Right-click an item for quick actions: open it, copy its username, password or website, open the website, rename, share, or move it to the trash.
+
+See [Vaults & Items](/tools/argon/vaults) for what each item type holds.
+
+### Search
+
+The search box at the top looks through item names, websites, usernames, notes, tags, vaults and folders. Searching a website address finds the item whether or not it was saved with `www.` or a full `https://` address.
+
+### Notifications
+
+The bell collects things that need your attention: a new version of the app, passwords found in known breaches, breaches involving your email address, passwords and cards that are about to expire, and for administrators, accounts without two-factor authentication.
+
+---
+
+## Tools
+
+### Generators
+
+**Tools > Generators** makes three kinds of secret:
+
+| Kind | Options |
+| --- | --- |
+| **Password** | Length 8 to 64 (20 by default); upper case, lower case, numbers and symbols; optionally leave out look-alike characters |
+| **Passphrase** | 3 to 7 words (4 by default), your choice of separator, capitals, a trailing number or symbol |
+| **Mnemonic** | 12, 15, 18, 21 or 24 words |
+
+On an existing login, **Apply Generator** replaces its password with the one currently shown. The previous password is kept in the item's history.
+
+The **Username Generator** makes usernames from random words, from letters and digits, or from your own name.
+
+### Email aliases
+
+When adding a login you can press **Generate alias** to make a unique address for that site, so you can tell who leaked or sold it.
+
+- **Plus address** adds a tag to your own address: `you+shop@example.com`.
+- **Random alias** makes an address on a domain your administrator has set up.
+
+**Tools > Email Aliases** lists every alias in your vault. Argon only creates the address; mail still arrives through your own mail provider.
+
+---
+
+## Locking and unlocking
+
+The vault locks itself after 15 minutes without activity, and when the computer sleeps or its screen locks. Change both under **Settings > General > Preferences**. You can lock at any time with **Cmd+L** (macOS) or **Ctrl+L**.
+
+To unlock without typing your master password, turn on **Biometric Unlock** under **Settings > Security > Security**: Touch ID on a Mac, Windows Hello on Windows, or system authentication on Linux. See [Sign-in & Account Security](/tools/argon/authentication#unlock-with-touch-id-or-windows-hello).
+
+---
+
+## Working offline
+
+If the server cannot be reached, the app switches to **Offline · read-only**. You can still view, search and copy your items and read one-time codes. You cannot add or change anything, and attachments are unavailable until the connection returns.
+
+From the connect screen you can also choose **Unlock Offline (Read-Only)** with your username and master password.
+
+Your administrator decides how long the saved copy stays usable: 7 days since the last sync by default. The saved copy is encrypted with your master password.
+
+---
+
+## Universal Clipboard
+
+**Settings > General > Clipboard** can keep an encrypted history of what you copy and sync it between your computers through the server. It is off by default.
+
+Open the history with **Cmd+Shift+H** (macOS) or **Ctrl+Shift+H** while Argon is in front, or from Argon's menu bar icon. Type to search, press Enter to copy an entry again, or Delete to remove it.
+
+<Warning>
+While it is on, the clipboard history records everything copied on that computer, including passwords you copy out of Argon or anywhere else. The history is encrypted before it leaves your computer, but turn it on only if you want that.
+</Warning>
+
+---
+
+## Updates
+
+The app does not update itself. It asks your own server whether a newer version exists and shows **Update available** in **Settings > General > Preferences** and on the bell, with a link to the download. If your administrator has set a minimum version and yours is older, the app shows **Update Required** and will not sign in until you install the newer one.
+
+---
+
+## Other settings
+
+| Where | What |
+| --- | --- |
+| **General > Preferences** | Auto-lock, lock on sleep, website icons, breach checks, email alias defaults, app updates |
+| **General > Keybinds** | The clipboard history shortcut |
+| **Security > Security** | Two-factor authentication, master password, biometric unlock |
+| **Security > Sessions** | Where you are signed in, with a button to sign out elsewhere |
+| **Devices > Browser** | The browser extension: set-up steps and linked browsers |
+| **Data > Import / Export** | [Import and export](/tools/argon/import-export) |
+| **Directory** | [Teams, users and groups](/tools/argon/access-control) |
+| **Admin** | [Administrator tools](/tools/argon/audit), shown only to administrators and managers |
+
+**Website icons.** Argon shows each login's site icon by fetching it from that website. This is on by default and means each site sees one request from your computer. Turn it off under **Preferences** if you would rather it did not.
+
+**The menu bar icon.** Argon keeps running in the menu bar (system tray) when you close its window. From there you can show the window, lock the vault, log out, switch the SSH agent or clipboard on and off, and quit.

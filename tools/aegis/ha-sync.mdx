@@ -53,7 +53,7 @@ Each Aegis node is an independent installation. There is no forking, no shared p
 | **Admin UI** | `10.0.0.1:9443` | `10.0.0.2:9443` |
 | **Sync gRPC** | `:9444` | `:9444` |
 
-Replication works at the application level: when the primary writes to its local SQLite, it publishes the change as a typed event over the gRPC stream. The secondary receives it and writes to its own local SQLite. Two completely independent databases, zero locking conflicts.
+Replication works at the application level: when the primary writes to its local SQLite, it publishes the change as a typed event over the gRPC stream. The secondary receives it and writes to its own local SQLite. Because each node writes only to its own database, there is no cross-node locking.
 
 Clients connect to the virtual IP (e.g., `10.0.0.100`), which exists on exactly one machine's network interface at any time. The admin UI is always accessible on each node's real IP — it's not behind the VIP.
 
@@ -74,7 +74,7 @@ Aegis creates, holds, and releases the VIP itself using the Linux netlink API. N
 
 ### VIP Verification
 
-After claiming the VIP, the primary verifies it's working:
+After claiming the VIP, the primary verifies it's working.
 
 - Checks the address exists on the interface via netlink
 - Binds a temporary TCP listener on the VIP to confirm kernel routing
@@ -175,7 +175,7 @@ Every config mutation on the primary is sent to the secondary as a typed event. 
 
 ### Full sync
 
-When a secondary joins or falls too far behind (\>10,000 events or \>1 hour), a full sync runs:
+When a secondary joins or falls too far behind (\>10,000 events or \>1 hour), a full sync runs.
 
 1. Primary serializes all config tables as JSON
 2. Streams to secondary in batches (500 rows per chunk)
@@ -183,8 +183,6 @@ When a secondary joins or falls too far behind (\>10,000 events or \>1 hour), a 
 4. Switches to live replication stream
 
 ### Live replication
-
-During normal operation, events stream in real-time:
 
 1. Primary writes to its local SQLite
 2. Store publishes a typed replication event
@@ -209,18 +207,14 @@ The secondary monitors heartbeats from the primary. If no heartbeat arrives with
 
 ### Recovery
 
-When the failed node comes back:
-
-1. Connects to peer, discovers it's already primary
+1. When the failed node comes back, it connects to its peer and discovers the peer is already primary
 2. Releases VIP if held (defensive)
 3. Requests full sync from the new primary
 4. Joins as secondary
 
 ### Split-brain protection
 
-If a network partition heals and both nodes think they're primary:
-
-1. They reconnect and discover both claim primary
+1. When a network partition heals, the nodes reconnect and discover that both claim primary
 2. Compare replication sequence numbers — higher wins
 3. If equal, compare uptime — longer wins
 4. Loser releases VIP, demotes, and does a full sync
@@ -229,7 +223,7 @@ If a network partition heals and both nodes think they're primary:
 
 ## Secondary Behavior
 
-The secondary is read-only for config mutations:
+The secondary is read-only for config mutations.
 
 - **All GET endpoints work** — monitoring, viewing traffic, checking sync status
 - **Config mutations return 409** — "This node is a secondary replica. Make changes on the primary."

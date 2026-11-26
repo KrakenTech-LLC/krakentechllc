@@ -1,0 +1,170 @@
+---
+title: "Install the Server"
+description: "Run the Argon server on your own machine, choose its address, and create the first administrator"
+---
+
+# Install the Server
+
+The Argon server is a single program. It needs no database server, no web server and no internet access. You run it on a machine your team can reach, and it keeps everything in one data folder.
+
+This page is for the person setting Argon up for a team. If someone else runs your server, skip to [Install the Desktop App](/tools/argon/desktop-app).
+
+---
+
+## Before you start
+
+You need:
+
+- The Argon server program for your system. The file is called `argon-server`, sometimes with the system in its name (for example `argon-server-linux-amd64`). The examples below call it `argon-server`.
+- A machine that stays on: Linux, macOS or Windows.
+- A name or address your team will use to reach it, such as `argon.example.com` or `10.0.0.5`. Decide this first, because it goes into the server's certificate.
+- Two network ports open to your team: **50051** for the desktop app and **50052** for the browser extension and file-sharing links.
+
+---
+
+## Start the server
+
+```bash
+./argon-server --data /var/lib/argon --tls-hosts argon.example.com,10.0.0.5
+```
+
+| Option | What it does |
+| --- | --- |
+| `--data` | The folder where Argon keeps everything. It is created if missing. |
+| `--tls-hosts` | Every name and IP address people will use to reach the server, separated by commas. |
+| `--addr` | The address and port to listen on. The default is `:50051`. |
+| `--public-url` | The address put into file-sharing links, if it differs from the first name in `--tls-hosts`. For example `https://argon.example.com:50052`. |
+
+On first start the server creates its own certificate authority, issues itself a certificate for the names you gave, and creates an empty database. It then waits for the first person to connect.
+
+<Warning>
+Clients refuse to connect using a name or address that is not in `--tls-hosts`. If you later add a name, add it to the list and restart the server. Nothing else needs to change, and people who already trusted the server do not have to do it again.
+</Warning>
+
+### Ports
+
+| Port | Used by |
+| --- | --- |
+| **50051** | The desktop app and the command line tool |
+| **50052** | The browser extension, file-sharing download pages and passkey sign-in |
+
+The second port is always the first one with its last digit changed to 2. If you move the server to another port with `--addr`, choose one ending in 1 so the pair stays predictable.
+
+---
+
+## Run it as a service on Linux
+
+The server can install itself as a systemd service. Run this once, as root:
+
+```bash
+sudo ARGON_TLS_HOSTS=argon.example.com,10.0.0.5 ./argon-server --install
+```
+
+This copies the program to `/usr/local/bin/argon`, creates an `argon` user, keeps data in `/var/lib/argon`, and starts the service now and on every boot. Any `ARGON_` settings in your environment when you run it are saved into the service.
+
+```bash
+sudo systemctl status argon
+sudo journalctl -u argon -f
+```
+
+To remove the service, run `sudo argon --uninstall`. The data folder is left in place.
+
+---
+
+## Create the first administrator
+
+The first account created on a new server becomes its administrator.
+
+1. Install the [desktop app](/tools/argon/desktop-app) on your own computer.
+2. Enter the server's address and press **Connect**.
+3. The app shows the server's certificate fingerprint and asks you to confirm it. Compare it with the fingerprint printed by this command on the server:
+
+   ```bash
+   openssl x509 -in /var/lib/argon/ca/ca-cert.pem -noout -fingerprint -sha256
+   ```
+
+4. Press **Trust This Server**.
+5. The app shows **Create Administrator Account**. Choose a username, email and master password.
+6. Save the recovery kit that appears. It is shown once. See [Sign-in & Account Security](/tools/argon/authentication#the-recovery-kit).
+
+Keep that fingerprint. Everyone who connects for the first time is asked to confirm it, and you are the person they will ask.
+
+---
+
+## Add the rest of your team
+
+Once the first administrator exists, the server stops accepting new registrations from the app.
+
+Accounts for other people are created on the server with the command line tool, `argon-cli`, which comes with the server. Stop the server first, because the tool works on the database directly:
+
+```bash
+sudo systemctl stop argon
+argon-cli --db /var/lib/argon/argon.db --ca-dir /var/lib/argon/ca register jordan 'a-temporary-password'
+sudo systemctl start argon
+```
+
+The tool prints the new account's recovery key. Give the person their username, the temporary password, the recovery key and the server's fingerprint. Ask them to change the master password after their first sign-in, under **Settings > Security > Security**, which also gives them a new recovery kit that only they have seen.
+
+After that, add them to teams and groups in the desktop app under **Settings > Directory**. See [Teams, Users & Groups](/tools/argon/access-control).
+
+<Note>
+The **Add User** form in the app can also record an invitation for an email address. Invitations are not emailed or redeemable yet, so use the command above to create accounts.
+</Note>
+
+---
+
+## Settings
+
+Options can be given on the command line as above, or as environment variables. A command line option wins when both are set.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ARGON_DATA_DIR` | `./data` | The data folder (`--data`) |
+| `ARGON_GRPC_ADDR` | `:50051` | The address and port to listen on (`--addr`) |
+| `ARGON_TLS_HOSTS` | `localhost,127.0.0.1` | Names and IP addresses for the server certificate (`--tls-hosts`) |
+| `ARGON_PUBLIC_URL` | built from the first name and port 50052 | Address used in file-sharing links (`--public-url`) |
+| `ARGON_SESSION_EXPIRY` | `24h` | How long a sign-in lasts |
+| `ARGON_RATE_LIMIT` | `10` | Sign-in requests allowed per second from one address |
+| `ARGON_MAX_FILE_SIZE` | `104857600` | Largest attachment or shared file, in bytes (100 MB) |
+| `ARGON_SHARE_DEFAULT_EXPIRY` | `168h` | How long a file-sharing link lasts when the sender does not choose (7 days) |
+| `ARGON_SHARE_MAX_EXPIRY` | `720h` | The longest a file-sharing link may last (30 days) |
+| `ARGON_ALLOWED_ORIGINS` | none | Extra web addresses allowed to use port 50052, separated by commas |
+| `ARGON_HIBP_API_KEY` | none | A Have I Been Pwned key. Turns on [email breach monitoring](/tools/argon/security-reports#breaches-involving-your-email) |
+| `ARGON_UPDATE_FEED_URL` | none | Where the server looks for new desktop app releases to tell users about |
+
+Some settings are changed in the desktop app instead, by an administrator, under **Settings > Data > Sending Profile**:
+
+- **Outgoing mail (SMTP):** server, port, username, password and sender address. Press **Test Connection** before it can be used. Argon uses it to email file-sharing links.
+- **Share / gRPC-Web URL:** the public address for file-sharing links.
+- **Offline access:** how many days the desktop app may open a saved copy of the vault without the server. The default is 7; 0 turns it off.
+- **Email alias domain:** a domain for generated email aliases.
+
+---
+
+## Back up
+
+Everything is in the data folder:
+
+| File | What it is | If you lose it |
+| --- | --- | --- |
+| `argon.db` | All accounts, vaults, items, attachments and logs, encrypted where it matters | Everything is gone |
+| `ca/ca-key.pem`, `ca/ca-cert.pem` | The server's certificate authority | Every app must trust the server again, and the saved mail password is lost |
+| `ca/opaque-server-key.pem` | The server's half of password sign-in | Nobody can sign in with a password. Recovery keys still work |
+
+Back up the whole folder, with the server stopped so the database is not copied mid-write:
+
+```bash
+sudo systemctl stop argon
+sudo tar czf argon-backup-$(date +%F).tgz -C /var/lib argon
+sudo systemctl start argon
+```
+
+Store backups as carefully as the server itself. Vault contents in a backup are still encrypted with each person's master password, but the backup also holds the certificate authority's private key.
+
+---
+
+## Good to know
+
+- **The server log holds invitation codes.** Treat the log as sensitive and limit who can read it.
+- **Behind a reverse proxy,** the sign-in rate limit sees every request as coming from the proxy. People connecting through a proxy whose certificate was not issued by Argon are also asked to confirm that certificate's fingerprint.
+- **Updating** means replacing the `argon-server` program with the new one and restarting. The data folder is used as it is.

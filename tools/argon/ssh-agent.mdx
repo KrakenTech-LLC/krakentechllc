@@ -1,203 +1,143 @@
 ---
-title: "SSH Agent"
-description: "Store SSH keys in your vault and use them with any SSH client via the built-in SSH agent"
+title: "SSH Keys & Agent"
+description: "Keep SSH keys in your vault and use them from ssh, git and scp without key files on disk"
 ---
 
-# SSH Agent
+# SSH Keys & Agent
 
-Argon includes a built-in SSH agent that serves keys stored in your vault to any SSH client. Private keys are encrypted at rest with envelope encryption — they only exist in memory for the instant a signing operation occurs, then are wiped.
+Argon can hold your SSH keys as vault items and hand them to `ssh`, `git`, `scp` and anything else that speaks the standard SSH agent protocol. The private keys stay encrypted in your vault instead of sitting in `~/.ssh`.
 
----
-
-## How It Works
-
-Argon implements the [SSH agent protocol](https://datatracker.ietf.org/doc/html/draft-miller-ssh-agent) (the same protocol used by `ssh-agent`) over a Unix domain socket. When you start the Argon desktop app, the agent starts listening automatically.
-
-```text
-ssh / git / scp                      Argon Desktop App
-     |                                      |
-     |--- connect to agent.sock ----------->|
-     |                                      |
-     |--- REQUEST_IDENTITIES (msg 11) ----->|
-     |                                      |  Load SSH key entries from vault
-     |                                      |  Return public keys
-     |<-- public key list ------------------|
-     |                                      |
-     |--- SIGN_REQUEST (msg 13) ----------->|
-     |                                      |  Decrypt private key in memory
-     |                                      |  Sign challenge
-     |                                      |  Wipe private key from memory
-     |<-- signature ------------------------|
-```
-
-The agent implements only the read-only subset of the protocol:
-
-| Message | ID | Supported | Description |
-| --- | --- | --- | --- |
-| `REQUEST_IDENTITIES` | 11 | Yes | Returns public keys from your vault |
-| `SIGN_REQUEST` | 13 | Yes | Signs a challenge with the matching private key |
-| `ADD_IDENTITY` | 17 | No | Rejected — use Argon vault to manage keys |
-| `REMOVE_IDENTITY` | 18 | No | Rejected — use Argon vault to manage keys |
-| `LOCK` / `UNLOCK` | 22/23 | No | Rejected — lock/unlock the Argon vault instead |
+The agent is part of the desktop app. It runs while the app is running and answers only while your vault is unlocked.
 
 ---
 
-## Setup
+## Set it up
 
-### 1. Set the environment variable
-
-Point your shell's `SSH_AUTH_SOCK` to the Argon agent socket:
+### 1. Point your shell at Argon
 
 ```bash
 export SSH_AUTH_SOCK=~/.argon/agent.sock
 ```
 
-Add this to your `~/.bashrc`, `~/.zshrc`, or equivalent to make it permanent.
+Add that line to `~/.zshrc`, `~/.bashrc` or your shell's equivalent so it applies to every new terminal.
 
-### 2. Verify the agent is running
+### 2. Check that it answers
 
 ```bash
 ssh-add -l
 ```
 
-This should list the public keys stored in your Argon vault. If Argon is locked or not running, you'll see an error.
+This lists the SSH keys in your vaults. Each key is labelled with the name of its vault item. If the list is empty or you get an error, see [Troubleshooting](#troubleshooting).
 
-### 3. Connect to a server
+### 3. Connect as usual
 
 ```bash
 ssh user@server.example.com
 ```
 
-The SSH client will request identities from the Argon agent, and Argon will sign the authentication challenge using the matching key from your vault.
+`ssh` asks the agent which keys it has and Argon signs the login with the matching one.
+
+<Note>
+The agent is available on macOS and Linux. It has not been confirmed to work with the SSH client built into Windows.
+</Note>
 
 ---
 
-## Key Management
+## Add keys to your vault
 
-SSH keys are stored as vault entries with the type **SSH Key**. Each entry contains:
+SSH keys are a type of vault item, alongside logins and notes.
 
-| Field | Description |
+### Create a new key
+
+1. In the desktop app, add a new item and choose **SSH Key**.
+2. Choose the key type:
+   - **Ed25519** (recommended): small, fast and the modern standard.
+   - **RSA (4096-bit)**: for older systems that do not accept Ed25519.
+3. Press **Generate Key Pair**.
+4. Copy the public key and add it to `~/.ssh/authorized_keys` on the servers you want to reach, or to your Git host's SSH key settings.
+5. Name the item and save it.
+
+### Bring in a key you already have
+
+1. Add a new **SSH Key** item.
+2. Open **Import existing key**.
+3. Paste the private key and the public key, then save.
+
+The agent can only sign with keys that have no passphrase of their own. A passphrase-protected key is listed but fails when used, so remove the passphrase before importing (`ssh-keygen -p -f keyfile`). The vault encrypts the key instead.
+
+### Copy a public key
+
+Open the SSH key item to see its public key, type and fingerprint, and copy the public key from there.
+
+---
+
+## What the agent does and does not do
+
+| Request | Supported |
 | --- | --- |
-| **Name** | User-friendly label (e.g., "Production Bastion", "GitHub Deploy Key") |
-| **Key Type** | `ed25519` or `rsa` |
-| **Private Key** | PEM-encoded private key (encrypted in vault, never on disk) |
-| **Public Key** | OpenSSH `authorized_keys` format |
-| **Fingerprint** | SHA-256 fingerprint for identification |
+| List keys | Yes |
+| Sign with a key | Yes, including the SHA-256 and SHA-512 RSA signatures modern servers ask for |
+| Add, remove or delete keys (`ssh-add`, `ssh-add -d`, `ssh-add -D`) | No. Manage keys in the vault |
+| Lock and unlock (`ssh-add -x`, `-X`) | No. Lock the vault instead |
 
-### Generate a new key
+Keys from every vault you can open are offered, including vaults shared with you.
 
-1. Open the Argon desktop app.
-2. Click the **+** button next to **SSH Keys** in the sidebar (or use the item drawer and select the **SSH Key** tab).
-3. Choose a key type:
-   - **Ed25519** (recommended) — fast, small keys, modern standard.
-   - **RSA (4096-bit)** — broad compatibility with older systems.
-4. Click **Generate Key Pair**.
-5. Copy the public key and add it to your server's `~/.ssh/authorized_keys`.
-6. Give the key a name and click **Create Item**.
-
-### Import an existing key
-
-1. Open the **SSH Key** tab in the item drawer.
-2. Expand **Import existing key**.
-3. Paste the PEM private key and the public key.
-4. Click **Create Item**.
-
-The private key is encrypted client-side before it touches the wire — the server stores only ciphertext.
-
-### View and copy public keys
-
-Select any SSH key entry in the vault to see its public key, fingerprint, and key type. Click **Copy Public Key** to copy the `authorized_keys` line to your clipboard.
+The agent can be switched off and on from Argon's menu bar (tray) icon with **Disable SSH Agent** / **Enable SSH Agent**.
 
 ---
 
-## Supported Key Types
+## Sign Git commits
 
-| Type | Algorithm | Key Size | Description |
-| --- | --- | --- | --- |
-| **Ed25519** | EdDSA (Curve25519) | 256-bit | Recommended. Fast, small, constant-time. Supported by OpenSSH 6.5+ |
-| **RSA** | RSASSA-PKCS1-v1.5 | 4096-bit | Legacy compatibility. Larger keys, slower operations |
-
-### Signature Algorithm Support
-
-The agent supports algorithm negotiation for RSA keys:
-
-| Flag | Algorithm | When Used |
-| --- | --- | --- |
-| (default) | `ssh-rsa` (SHA-1) | Legacy servers |
-| `rsa-sha2-256` | RSA with SHA-256 | Modern servers (OpenSSH 7.2+) |
-| `rsa-sha2-512` | RSA with SHA-512 | Modern servers (OpenSSH 7.2+) |
-
-Ed25519 keys always use their native `ssh-ed25519` algorithm.
-
----
-
-## Git Commit Signing
-
-You can use Argon SSH keys to sign Git commits:
+Git can sign commits with an SSH key held by the agent:
 
 ```bash
-# Tell Git to use SSH for signing
 git config --global gpg.format ssh
-
-# Set your signing key (use the public key from Argon)
 git config --global user.signingkey "ssh-ed25519 AAAA..."
-
-# Enable commit signing
 git config --global commit.gpgsign true
 ```
 
-Git will use the Argon agent (via `SSH_AUTH_SOCK`) to sign commits. The private key never leaves the vault.
+Use the public key from your Argon item for `user.signingkey`.
 
 ---
 
-## Security Model
+## Check the health of your keys
 
-| Property | Description |
-| --- | --- |
-| **Private key storage** | Encrypted in the vault with envelope encryption (X25519 + XChaCha20-Poly1305). Never written to disk in plaintext |
-| **Key in memory** | Decrypted only for the duration of a signing operation, then discarded |
-| **Socket permissions** | `~/.argon/agent.sock` is created with `0600` permissions (owner-only read/write) |
-| **Vault lock** | When the vault is locked, the agent returns an error for all requests — no keys are accessible |
-| **No key extraction** | The agent does not support `ADD_IDENTITY` or key export — private keys can only be managed through the Argon vault UI |
-| **Transport** | Unix domain socket — no network exposure. Only processes running as the same user can connect |
+**Analysis > SSH Keys** in the desktop app reviews the SSH keys in your vaults and points out:
 
-### Comparison with `ssh-agent`
+- Key types that should be replaced: DSA, and RSA shorter than 2048 bits
+- RSA keys between 2048 and 3071 bits, which are ageing
+- Keys that have no passphrase of their own
+- Keys older than an age you choose (one year by default)
 
-| | `ssh-agent` | Argon SSH Agent |
-| --- | --- | --- |
-| **Key storage** | Plaintext in memory for session lifetime | Encrypted in vault, decrypted per-operation |
-| **Key on disk** | `~/.ssh/id_*` files (often unencrypted) | Never — vault only |
-| **Access control** | Any process as same user | Same, plus vault must be unlocked |
-| **Key management** | Manual file management | GUI with generation, import, organization |
-| **Team sharing** | Copy files around | Share via vault ACLs with envelope encryption |
-| **Audit** | None | Full audit log of key creation and usage |
+The review runs on your computer. Nothing about your keys is sent anywhere.
 
 ---
 
-## Socket Path
+## Security notes
 
-| Platform | Default Path |
-| --- | --- |
-| **macOS / Linux** | `~/.argon/agent.sock` |
-
-The socket is created when the Argon desktop app starts and removed when it shuts down. If a stale socket exists from a previous crash, Argon removes it automatically on startup.
+- **No key files.** The private key is stored encrypted in the vault like any other item.
+- **Locked means unavailable.** When the vault is locked, or the app is closed, the agent offers no keys.
+- **Needs the server.** The agent reads keys from the server each time it is asked, so it does not work while the app is offline.
+- **Local only.** The agent listens on a socket in your home folder that only your user account can open. It is not reachable from the network.
+- **Same trust as any agent.** Any program running as you can ask the agent to sign while the vault is unlocked, exactly as with the standard `ssh-agent`.
 
 ---
 
 ## Troubleshooting
 
-### "agent refused operation" or "no keys"
+### `ssh-add -l` shows an error or no keys
 
-- Ensure the Argon desktop app is running and unlocked.
-- Verify `SSH_AUTH_SOCK` points to `~/.argon/agent.sock`.
-- Check that you have at least one SSH key entry in your vault.
+- Check that the Argon app is running, signed in and unlocked.
+- Check that the app can reach the server; the agent does not work offline.
+- Check that `echo $SSH_AUTH_SOCK` prints `~/.argon/agent.sock` (with your home folder in place of `~`).
+- Check that at least one **SSH Key** item exists in a vault you can open.
 
-### "permission denied" on the socket
+### The server rejects the key
 
-- The socket is created with `0600` permissions. Ensure you're running SSH as the same user that started Argon.
+- Run `ssh-add -l` and confirm the key is listed.
+- Confirm the matching public key is in the server's `authorized_keys`.
+- For an RSA key on an old server, the server may not accept 4096-bit keys.
 
-### Key not offered to server
+### Signing fails for one key only
 
-- Run `ssh-add -l` to list keys the agent is serving.
-- Ensure the public key is in the server's `authorized_keys` file.
-- If using RSA, ensure the server supports the key size (some older servers reject 4096-bit keys).
+The key was probably imported with a passphrase. Remove the passphrase and import it again.

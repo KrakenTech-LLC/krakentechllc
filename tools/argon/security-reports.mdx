@@ -1,0 +1,100 @@
+---
+title: "Security Reports"
+description: "Find weak, reused, old and breached passwords, sites without two-factor authentication, and more"
+---
+
+# Security Reports
+
+The **Analysis** section of the desktop app looks through your vault and tells you what to fix first. Almost all of it is worked out on your own computer, with nothing sent anywhere. The two checks that do contact an outside service are off until you turn them on, and are marked below.
+
+---
+
+## Security snapshot
+
+The top of **Analysis** gives a one-line verdict and two lists:
+
+- **Complete your security coverage**: steps that protect your account, such as turning on two-factor authentication, biometric unlock or breach checks.
+- **Change vulnerable passwords**: the logins that most need a new password, with **Open Item** and **Change Password** (which opens the site) beside each.
+
+---
+
+## Password Health
+
+| Report | Lists |
+| --- | --- |
+| **Reused passwords** | Logins that share a password with another login |
+| **Weak passwords** | Passwords that are short or easy to guess |
+| **Old passwords** | Passwords not changed for more than a year |
+| **Found in breaches** | Passwords that appear in known data breaches, once you run the check below |
+
+The first three are calculated locally.
+
+### Check passwords against known breaches
+
+Off by default. Turn it on under **Settings > General > Preferences**, then press **Check now** in **Password Health**.
+
+This uses the Have I Been Pwned "Pwned Passwords" service. Your passwords are not sent. For each password, Argon sends the first five characters of a scrambled (hashed) form, receives a list of matches for that prefix, and finishes the comparison on your computer. The service cannot tell which password you were checking.
+
+The check runs only when you press the button, and the results are kept only until you close the app.
+
+---
+
+## Breaches involving your email
+
+Off by default, and available only if your administrator has set it up on the server.
+
+Turn it on under **Settings > General > Preferences** with **Watch for breaches involving your email address**. The server then checks your account's email address against Have I Been Pwned about once a day and tells you, through the notifications bell and this report, when it appears in a new breach. Each entry lists the logins in your vault that belong to the breached service, so you know which passwords to change.
+
+Only the email address on your profile is checked. **Turn off and delete stored results** stops the checks and removes what was stored.
+
+---
+
+## Two-Factor Coverage
+
+Lists the logins for sites that offer two-factor authentication where you have not stored an authenticator code in Argon, so you can see where turning it on would help most.
+
+Argon uses a built-in list of sites that support two-factor authentication. The check works offline and sends nothing.
+
+---
+
+## Unsecured Sites
+
+Lists logins saved with an `http://` address instead of `https://`, where your password would travel unencrypted. Argon suggests the `https` address but does not change anything by itself.
+
+Addresses on your own network, such as a router's admin page, are listed separately and not counted against you.
+
+---
+
+## Expiring and due
+
+Everything with a date attached:
+
+- Logins whose **Rotate by** date is within 14 days or has passed
+- Payment cards within 60 days of expiring
+
+Set a rotate-by date on any item from its detail view. See [Vaults & Items](/tools/argon/vaults#reminders-to-change-a-password).
+
+---
+
+## SSH Keys
+
+Reviews the SSH keys in your vault for outdated key types, short RSA keys, keys without a passphrase and keys older than an age you choose. See [SSH Keys & Agent](/tools/argon/ssh-agent#check-the-health-of-your-keys).
+
+---
+
+## Shared Items
+
+Lists the items you are sharing and who has them, so you can review and tidy up access. See [Sharing](/tools/argon/sharing).
+
+---
+
+## What leaves your computer
+
+| Check | Sent outside | To whom |
+| --- | --- | --- |
+| Reused, weak and old passwords | Nothing | |
+| Two-factor coverage | Nothing | |
+| Unsecured sites | Nothing | |
+| SSH key review | Nothing | |
+| Passwords in breaches (when you press **Check now**) | Five characters of each password's hash | Have I Been Pwned |
+| Email breaches (when turned on) | Your email address, from your server | Have I Been Pwned |

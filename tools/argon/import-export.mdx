@@ -1,154 +1,105 @@
 ---
 title: "Import & Export"
-description: "Import from 10 password managers with automatic deduplication, export to multiple formats"
+description: "Bring your passwords in from another password manager or browser, and take them out again"
 ---
 
 # Import & Export
 
-Argon imports credentials from 10 password managers and browsers with automatic format detection and deduplication. Exports are available in Argon's native format and Bitwarden-compatible format.
+Argon can read exports from ten password managers and browsers, plus its own export files. Everything is read and encrypted on your computer; the file is never uploaded as it is.
+
+Both tools are in the desktop app under **Settings > Data > Import / Export**.
 
 ---
 
-## Supported Import Formats
+## Importing
 
-| Source | File Type | Detected By |
-| --- | --- | --- |
-| **1Password** | `.1pux` or `.zip` (containing `export.data`) | File extension + ZIP contents |
-| **Bitwarden** | `.json` or `.csv` | JSON structure (`items` + `folders` keys) or CSV header (`login_uri`) |
-| **LastPass** | `.csv` | CSV header (`grouping`) |
-| **NordPass** | `.csv` | CSV header (`cardholdername`) |
-| **Dashlane** | `.zip` (containing `credentials.csv`) | ZIP contents |
-| **KeePass** | `.xml` | XML root element (`<KeePassFile>`) |
-| **Chrome** | `.csv` | CSV headers (`name`, `url`, `username`, `password`) |
-| **Firefox** | `.csv` | CSV header (`httprealm`) |
-| **Apple / Safari** | `.csv` | CSV header (`otpauth`) |
+### What you can import
 
-### Auto-Detection
-
-Set the format to "Auto" and Argon will examine the file extension, internal structure, and CSV headers to determine the source format automatically. The detection logic:
-
-1. `.1pux` extension → 1Password
-2. `.zip` → inspect contents for `export.data` (1Password) or `credentials.csv` (Dashlane)
-3. `.xml` → check for `<KeePassFile>` root element (KeePass)
-4. `.json` → check for `items` + `folders` keys (Bitwarden)
-5. `.csv` → inspect header row to identify the source by unique column names
-
----
-
-## Import Flow
-
-1. **Select format** — Choose the source password manager or "Auto" for detection.
-2. **Select file** — File picker filtered to `.csv`, `.json`, `.xml`, `.zip`, `.1pux`.
-3. **Preview** — Argon parses the file and displays a table of entries that will be imported: title, URL, username, type, folder, and whether TOTP is present.
-4. **Select target vault** — Choose which vault to import into.
-5. **Import** — Argon encrypts each entry client-side and creates it in the vault.
-
----
-
-## Automatic Deduplication
-
-Argon automatically skips entries that already exist in the target vault. Before importing, it loads and decrypts all existing entries in the vault and builds a fingerprint index. Each imported entry is checked against this index — duplicates are skipped silently and counted in the result.
-
-### Fingerprint Matching
-
-Deduplication uses type-specific fingerprints with normalized (lowercased, trimmed) fields:
-
-| Entry Type | Fingerprint Fields | Example |
-| --- | --- | --- |
-| **Login** | Title + URL hostname + Username | `"login\|github.com\|user@example.com"` matches regardless of URL path or protocol differences |
-| **Card** | Title + Card Number | `"card\|visa corporate\|4111111111111111"` |
-| **Note** | Title | `"note\|deployment checklist"` |
-| **Identity** | Title | `"identity\|john doe"` |
-
-### URL Normalization
-
-URLs are normalized before comparison:
-
-- Protocol stripped (`https://` and `http://` are equivalent)
-- `www.` prefix stripped (`www.github.com` equals `github.com`)
-- Hostname extracted (path, query, and fragment are ignored)
-- Case-insensitive
-
-This means `https://www.GitHub.com/login` and `http://github.com/settings` are considered the same URL for dedup purposes.
-
-### Batch Dedup
-
-Deduplication also works within the import batch itself. If the import file contains the same entry twice, only the first occurrence is imported. The fingerprint index is updated after each successful import so subsequent rows in the same file are caught.
-
-### What Dedup Does NOT Do
-
-- **Does not merge** — If an existing entry has the same title/URL/username but a different password, the import is still skipped. Argon does not overwrite existing credentials.
-- **Does not compare passwords** — Only metadata fields are used for matching, never the password itself.
-- **Does not cross vaults** — Dedup only checks the target vault, not other vaults the user has access to.
-
----
-
-## Imported Data
-
-Each imported entry is mapped to Argon's internal schema:
-
-| Imported Field | Argon Field | Notes |
-| --- | --- | --- |
-| Title / Name | `title` | Falls back to URL hostname if missing |
-| URL | `url` | Preserved as-is |
-| Username | `username` | Trimmed |
-| Password | `password` | Stored encrypted, never logged |
-| Notes | `notes` | Preserved as-is |
-| TOTP / OTP | `totp_secret` | Normalized (`otpauth://` URIs preserved, bare secrets kept) |
-| Folder / Group | Folder hierarchy | Folders are created in the target vault if they don't exist |
-| Tags / Labels | `tags` | Deduplicated |
-| Card fields | `card_number`, `card_expiry`, `card_cvv`, `card_holder` | Mapped from source-specific field names |
-| Custom fields | `custom` | Preserved as key-value pairs |
-
-### Entry Type Mapping
-
-| Source Type | Argon Type |
+| Coming from | File to export from it |
 | --- | --- |
-| Login, Password, Web Form | `ENTRY_TYPE_LOGIN` |
-| Secure Note, Note | `ENTRY_TYPE_NOTE` |
-| Credit Card, Payment | `ENTRY_TYPE_CARD` |
-| Identity, Personal Info | `ENTRY_TYPE_IDENTITY` |
-| OTP, Authenticator | `ENTRY_TYPE_OTP` |
+| **1Password** | `.1pux`, or a `.zip` containing `export.data` |
+| **Bitwarden** | `.json` or `.csv` |
+| **LastPass** | `.csv` |
+| **NordPass** | `.csv` |
+| **Dashlane** | `.zip` (containing `credentials.csv`) |
+| **KeePass** | `.xml` |
+| **Keeper** | `.csv` |
+| **Chrome** (and Edge, Brave and other Chromium browsers) | `.csv` |
+| **Firefox** | `.csv` |
+| **Apple Passwords / Safari** | `.csv` |
+| **Argon** | `.json` or `.yaml` from Argon's own export |
+
+Leave the format on **Auto** and Argon works out the source from the file itself. Pick the source by hand only if Auto guesses wrong.
+
+### Steps
+
+1. Open **Settings > Data > Import / Export**.
+2. Choose the format (or leave it on **Auto**) and the vault to import into.
+3. Choose the file.
+4. Optionally press **Preview** to see the first 50 entries Argon found: title, website, username, type, folder and whether a one-time code is included.
+5. Press **Import**.
+
+When it finishes, Argon tells you how many entries were imported, how many were skipped as duplicates, and how many failed.
+
+### What is carried over
+
+- Title, website, username, password and notes
+- One-time code (authenticator) secrets
+- Folders, including nested ones
+- Tags
+- Card details and identities, where the source exports them
+- Custom fields
+
+Logins, secure notes, cards and identities keep their type. LastPass stores cards and addresses as specially formatted notes; Argon turns those back into proper cards and identities.
+
+### Duplicates
+
+Argon skips an entry if the vault you are importing into already has the same one, so importing the same file twice does not double everything.
+
+Two entries count as the same when these match, ignoring upper and lower case:
+
+| Type | Compared on |
+| --- | --- |
+| Login | Title, website host and username |
+| Card | Title and card number |
+| Note | Title |
+| Identity | Title |
+
+Website addresses are compared by host only, so `https://www.example.com/login` and `http://example.com/settings` are the same site for this purpose.
+
+Things to know:
+
+- **Passwords are not compared.** If an entry with the same title, site and username already exists with a different password, the import leaves your existing entry alone and skips the new one.
+- **Only the target vault is checked.** The same login in another vault does not count as a duplicate.
+- **Items in the trash count.** If you deleted an entry and want to import it again, empty the trash or restore it first.
+- **Folders are created again on each import.** Importing the same file twice gives you two sets of folders, even though the entries inside are skipped the second time.
+
+### If some entries are not imported
+
+Entries that were skipped or failed are kept in a list with the reason for each. You can save that list as a file from the import result and import it again after fixing the cause. The list is cleared when you lock the app, sign out or run another import.
 
 ---
 
-## Folder Preservation
+## Exporting
 
-Import preserves the folder hierarchy from the source. Nested folders are created recursively:
+Export writes one vault to a file on your computer.
 
-```text
-Source: "Work/AWS/Production"
-
-Creates:
-  Work/               (folder in target vault)
-  Work/AWS/           (subfolder)
-  Work/AWS/Production (subfolder)
-
-Entry placed in: Work/AWS/Production
-```
-
-If a folder with the same name already exists at the same level, the import reuses it rather than creating a duplicate.
-
----
-
-## Export
-
-Argon exports vault contents in four formats:
-
-| Format | File Type | Description |
+| Format | Contains | Use it for |
 | --- | --- | --- |
-| **Argon CSV** | `.csv` | Generic CSV with all fields |
-| **Argon JSON** | `.json` | Full JSON export with all fields and custom data |
-| **Bitwarden CSV** | `.csv` | Compatible with Bitwarden's import format |
-| **Bitwarden JSON** | `.json` | Compatible with Bitwarden's JSON import |
+| **Argon JSON** | Everything, including cards, identities, custom fields and tags | A complete backup you can import into Argon again |
+| **Argon YAML** | The same as Argon JSON | A complete backup that is easier to read |
+| **Argon CSV** | Title, website, username, password, notes, one-time code secret, folder and type | Spreadsheets and simple tools |
+| **Bitwarden JSON** | Bitwarden's import layout | Moving to Bitwarden |
+| **Bitwarden CSV** | Bitwarden's import layout | Moving to Bitwarden |
 
-### Export Flow
+### Steps
 
-1. Select the vault to export.
-2. Choose the export format.
-3. Choose the output file location.
-4. Argon decrypts all entries client-side and writes them to the file.
+1. Open **Settings > Data > Import / Export**.
+2. Choose the vault and the format.
+3. Confirm the warning, then choose where to save the file.
 
-### Security Warning
+Items in the trash are not exported.
 
-Exported files contain **unencrypted passwords in plaintext**. The export dialog displays a warning before proceeding. Treat exported files as highly sensitive — delete them after use and never store them in unencrypted locations.
+<Warning>
+An export file is not encrypted. It contains your passwords in readable form. Keep it only as long as you need it, store it somewhere encrypted, and delete it afterwards.
+</Warning>

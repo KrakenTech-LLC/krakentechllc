@@ -15,7 +15,7 @@ Mnemos is analogous to Snort's `flowbits` \+ `threshold` \+ `detection_filter`, 
 
 ---
 
-## Why Correlation Matters
+## Multi-Request Attacks
 
 Traditional WAF rules evaluate each request in isolation. Many real-world attacks look like a sequence of individually benign or low-severity requests that become dangerous only in aggregate:
 
@@ -23,8 +23,6 @@ Traditional WAF rules evaluate each request in isolation. Many real-world attack
 - **Data exfiltration** — systematically walking sensitive endpoints (`/api/users`, `/api/billing`, `/api/config/export`) with bulk extraction parameters
 - **Credential stuffing** — repeated login attempts with different usernames from the same IP
 - **Scanner reconnaissance** — schema probing followed by targeted injection attempts
-
-Mnemos links these individual request signals into a single correlated detection event and escalates severity automatically.
 
 ---
 
@@ -183,7 +181,7 @@ This fires when the same client triggers both OOB-SQLi rules across 3\+ unique p
         value: GET,POST
 ```
 
-This correlates a client systematically walking sensitive endpoints (`/api/users`, `/api/config`, `/api/billing/export`) with bulk extraction parameters or schema reconnaissance within 5 minutes. The `unique_fields: [path]` constraint ensures the rule only fires when the client is walking different resources, not refreshing the same page.
+Within a 5-minute window, the rule correlates a client systematically walking sensitive endpoints (`/api/users`, `/api/config`, `/api/billing/export`) with bulk extraction parameters or schema reconnaissance. With `unique_fields: [path]`, the rule fires only when the client is walking different resources, not refreshing the same page.
 
 ---
 
@@ -191,9 +189,7 @@ This correlates a client systematically walking sensitive endpoints (`/api/users
 
 Standard Mnemos rules correlate across requests — they evaluate what the client _sends_. Bidirectional correlation extends this to also evaluate what the server _responds_, enabling detection of attack patterns that are only visible in the full request-response flow.
 
-### Why Response Correlation Matters
-
-Some attacks can only be detected by looking at both sides of the conversation:
+### Attacks Visible in Responses
 
 - **Credential stuffing** — the same client sends login requests, but only the _response_ status codes (200 vs 401) reveal success/failure patterns
 - **Forced browsing / IDOR** — a client enumerates IDs, but only the response sizes or status codes reveal which resources exist
@@ -235,10 +231,7 @@ Response-aware Mnemos rules evaluate
 If match ──► retrospective block (auto-blacklist/timeout the source IP)
 ```
 
-The WAF engine automatically routes correlation rules to the correct store based on their predicates:
-
-- Rules with **only request-side predicates** go to the request correlation store (evaluated immediately)
-- Rules with **any `response.*` predicate** go to the response correlation store (evaluated after the upstream responds)
+The WAF engine routes each correlation rule to a store based on its predicates. Rules with only request-side predicates go to the request correlation store and are evaluated immediately; rules with any `response.*` predicate go to the response correlation store and are evaluated after the upstream responds.
 
 ### Response Fields Available in Predicates
 
@@ -284,7 +277,7 @@ In addition to request-side unique fields, correlation rules can count unique va
         value: "401"
 ```
 
-This fires when the same client makes 5\+ login attempts with different request bodies (different credentials) within 2 minutes, where all responses are `401 Unauthorized`.
+Five or more login attempts from the same client within 2 minutes, each with a different request body (different credentials) and all answered with `401 Unauthorized`, trigger the rule.
 
 ### Example: Forced Browsing / IDOR Detection
 
@@ -309,7 +302,7 @@ This fires when the same client makes 5\+ login attempts with different request 
         value: "200"
 ```
 
-This detects a client walking sequential numeric IDs across 10\+ unique paths within 1 minute where the server responds `200` — indicating the resources exist and were returned.
+The rule catches a client walking sequential numeric IDs across 10\+ unique paths within 1 minute where the server responds `200`, meaning the resources exist and were returned.
 
 ### Retrospective Blocking
 
@@ -320,7 +313,7 @@ When a response-aware correlation rule fires, the response has already been sent
 3. The source IP is blocked for all future requests
 4. The proxy runtime reloads immediately
 
-This means the attacker may receive responses during the detection window, but is cut off as soon as the correlation threshold is met. The block reason is logged as a retrospective block with the correlation rule name and category.
+The attacker can still receive responses during the detection window and is cut off once the correlation threshold is met. The block reason is logged as a retrospective block with the correlation rule name and category.
 
 ---
 
@@ -373,7 +366,7 @@ When a request triggers a correlation match, the WAF detail in the request log i
 | `correlation.threshold` | The configured threshold |
 | `correlation.matched_snapshots` | Summary of contributing requests |
 
-This allows traffic log queries to surface which requests were part of a correlated campaign, not just which individual rule matched.
+Traffic log queries can use these fields to show which requests belonged to a correlated campaign, in addition to the individual rule that matched.
 
 ---
 

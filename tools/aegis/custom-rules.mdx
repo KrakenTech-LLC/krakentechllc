@@ -15,8 +15,6 @@ Aegis supports three rule match modes: **Condition Builder** for structured fiel
 
 ## Rule Options
 
-Every custom rule supports the following configuration:
-
 | Option | Description |
 | --- | --- |
 | Name | Rule display name |
@@ -113,7 +111,7 @@ Raw Regex mode is for advanced rules and built-in style pattern matching. You pr
 
 ## Rule Testing
 
-The rule tester uses the real backend WAF evaluation path — the same compiled Go regex engine and condition evaluator that runs in production. This is not a browser-side JavaScript approximation.
+The rule tester uses the real backend WAF evaluation path — the same compiled Go regex engine and condition evaluator that runs in production.
 
 ### Single Rule Test
 
@@ -239,13 +237,13 @@ Correlated (Mnemos) rules can be tested by providing an array of requests that s
 | **Conditions** | Each condition evaluated with the same field extraction and operator logic as production |
 | **Correlated** | Request sequence fed into a real correlation store with compiled host rules |
 
-All three modes run through the same code paths as the live WAF — `engine.TestRule()` and `engine.Evaluate()` — so test results accurately predict production behavior.
+All three modes run through the same code paths as the live WAF (`engine.TestRule()` and `engine.Evaluate()`).
 
 ---
 
 ## Rule Import (JSON / YAML)
 
-Aegis supports bulk importing WAF rules from JSON or YAML files via the admin API. This allows you to share rule sets between Aegis instances, version-control your custom rules, or ingest community rule definitions.
+Aegis supports bulk importing WAF rules from JSON or YAML files via the admin API. Use import to share rule sets between Aegis instances, version-control your custom rules, or load community rule definitions.
 
 ### Endpoint
 
@@ -400,7 +398,7 @@ The `payloads-all-the-things.yaml` rule set provides 35 detection rules derived 
 | CSV Injection | 1 | Spreadsheet formula injection |
 | SAML Injection | 1 | Signature stripping and wrapping |
 | JWT Attacks | 1 | Algorithm confusion (alg: none, key confusion) |
-| Prototype Pollution | 1 | **proto** and constructor.prototype manipulation |
+| Prototype Pollution | 1 | `__proto__` and `constructor.prototype` manipulation |
 | Web Cache Deception | 1 | Static extension appended to dynamic paths |
 | HTTP Parameter Pollution | 1 | Duplicate parameter injection |
 | File Upload | 1 | Dangerous extension and null byte injection |
@@ -418,7 +416,7 @@ The `payloads-all-the-things.yaml` rule set provides 35 detection rules derived 
 | IDOR | 1 | Sequential ID enumeration patterns |
 | Dependency Confusion | 1 | Internal package name probing |
 
-The rule set also includes 3 **Mnemos correlation rules** that link reconnaissance and exploitation patterns:
+The rule set also includes 3 Mnemos correlation rules that link reconnaissance and exploitation patterns.
 
 - **Recon to Exploitation Campaign** — introspection/actuator probing followed by active injection
 - **Multi-Vector Injection Campaign** — 4\+ distinct injection techniques from the same client in 3 minutes
@@ -426,10 +424,7 @@ The rule set also includes 3 **Mnemos correlation rules** that link reconnaissan
 
 ### Mnemos OOB SQLi and Exfiltration Rule Set
 
-The `mnemos-oob-sqli-and-exfil.yaml` rule set provides detection chains for:
-
-- **Out-of-Band SQL Injection** — OOB function primitives \+ DNS/UNC exfil, correlated by Mnemos
-- **Data Exfiltration Campaigns** — sensitive endpoint access \+ bulk extraction \+ schema recon, correlated by Mnemos
+The `mnemos-oob-sqli-and-exfil.yaml` rule set provides two Mnemos-correlated detection chains: Out-of-Band SQL Injection (OOB function primitives \+ DNS/UNC exfil) and Data Exfiltration Campaigns (sensitive endpoint access \+ bulk extraction \+ schema recon).
 
 ### Importing a Rule Set
 

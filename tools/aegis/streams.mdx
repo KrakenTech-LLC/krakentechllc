@@ -5,7 +5,7 @@ description: "TCP/UDP protocol streaming with bidirectional relay, TLS terminati
 
 # Protocol Streams
 
-Aegis includes a full protocol streaming engine alongside its HTTP reverse proxy. Streams handle raw TCP and UDP traffic — database connections, game servers, mail relays, SSH tunnels, DNS forwarding, VPN endpoints, or any non-HTTP protocol that needs port-level proxying with access control.
+Aegis includes a protocol streaming engine alongside its HTTP reverse proxy. Streams handle raw TCP and UDP traffic — database connections, game servers, mail relays, SSH tunnels, DNS forwarding, VPN endpoints, or any non-HTTP protocol that needs port-level proxying with access control.
 
 <Frame>
   ![Image](/images/image-34.png)
@@ -37,8 +37,6 @@ Unlike HTTP proxy hosts (which route by `Host` header), streams route by **liste
 ---
 
 ## Stream Configuration
-
-Each stream host supports the following settings:
 
 | Setting | Type | Description |
 | --- | --- | --- |
@@ -121,7 +119,7 @@ Streams support TLS termination on the listener side, using certificates from th
 - TLS is only supported on TCP (and the TCP portion of TCP\+UDP)
 - The upstream connection is plain TCP — TLS is terminated at Aegis
 
-This enables Aegis to secure raw TCP protocols (databases, MQTT, custom protocols) with centrally managed certificates.
+Use this to put TLS with centrally managed certificates in front of raw TCP protocols such as databases, MQTT, or custom protocols.
 
 ---
 
@@ -141,7 +139,7 @@ When enabled, Aegis prepends the PROXY protocol header before relaying data to t
 
 ## Access Control
 
-Each stream has its own whitelist and blacklist CIDR lists, evaluated on every new connection:
+Each stream has its own whitelist and blacklist CIDR lists, evaluated on every new connection.
 
 1. If **whitelist** is non-empty, only IPs matching a whitelist entry are allowed
 2. If the IP matches a **blacklist** entry, the connection is rejected
@@ -164,12 +162,7 @@ Set to `0` for unlimited. Rate limiting is applied per-connection via IO wrapper
 
 ## Health Checks
 
-When enabled, Aegis periodically verifies that the upstream is reachable:
-
-- A TCP dial to `upstream_host:upstream_port` is attempted at the configured interval
-- If the dial succeeds, the stream is marked healthy
-- If the dial fails, the stream is marked unhealthy and the error is recorded
-- Health status is visible in the admin UI and via the stats API
+When enabled, Aegis dials `upstream_host:upstream_port` over TCP at the configured interval. A successful dial marks the stream healthy; a failed dial marks it unhealthy and records the error. Health status is visible in the admin UI and via the stats API.
 
 ---
 
@@ -205,8 +198,6 @@ Each stream exposes real-time counters:
 
 ## Port Validation
 
-Aegis validates stream ports before binding:
-
 - Port must be between 1 and 65535
 - Port must not conflict with the HTTP proxy (`:80`), HTTPS proxy (`:443`), or admin UI (`9443`)
 - Port must not conflict with another stream's listen port
@@ -216,13 +207,7 @@ Aegis validates stream ports before binding:
 
 ## Admin UI
 
-Streams have their own management page in the Aegis admin dashboard:
-
-- Create, edit, enable/disable, and delete streams
-- Real-time connection stats and health status
-- Connection log viewer
-- Protocol, TLS, and access control configuration
-- Bandwidth and timeout settings
+Streams have their own management page in the Aegis admin dashboard. From it you can create, edit, enable/disable, and delete streams; watch real-time connection stats and health status; browse the connection log; and set protocol, TLS, access control, bandwidth, and timeout options.
 
 ---
 

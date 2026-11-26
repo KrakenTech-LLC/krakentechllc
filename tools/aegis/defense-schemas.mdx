@@ -7,7 +7,7 @@ description: "API schema enforcement — ingest OpenAPI 3.x or Swagger 2.0 specs
 
 Defense Schemas let you ingest an OpenAPI 3.x or Swagger 2.0 specification for any proxy host. Aegis parses the spec and auto-generates a set of per-endpoint defense rules that define what is structurally allowed — valid paths, HTTP methods, content-types, parameter names and types, and JSON request body shape. Requests that don't conform to the schema are blocked or logged depending on the enforcement mode.
 
-Defense schema rules are separate from WAF rules. WAF rules detect malicious payloads within requests. Defense schema rules define what a valid request looks like in the first place. Both systems run — defense schemas enforce structure, WAF rules enforce content.
+Defense schema rules are separate from WAF rules and run alongside them. WAF rules detect malicious payloads within requests; defense schema rules define what a valid request looks like in the first place.
 
 <Frame>
   ![Image](/images/image-50.png)
@@ -39,7 +39,7 @@ Defense schema rules are separate from WAF rules. WAF rules detect malicious pay
 3. Rules are stored in SQLite and compiled into a fast lookup map during reload
 4. At request time, Aegis looks up the path in the map and validates the request against the matched rule
 
-The spec is parsed once at ingestion. At runtime, it's just a map lookup and type checks — no OpenAPI parsing on the hot path.
+The spec is parsed once at ingestion, so no OpenAPI parsing happens on the request path.
 
 ---
 
@@ -62,19 +62,13 @@ Both JSON and YAML files are supported. Format is auto-detected by content.
 
 ### From File
 
-Upload a `.json` or `.yaml` spec file through the admin UI. Drag-and-drop or click-to-browse
+Upload a `.json` or `.yaml` spec file through the admin UI. You can drag and drop the file or click to browse.
 
 ### From URL
 
 Provide an HTTP/HTTPS URL to the spec. Aegis fetches, parses, and stores the spec. The URL is saved so you can refresh the schema later to pick up spec changes.
 
-Common spec URLs:
-
-- `/openapi.json`
-- `/swagger.json`
-- `/api-docs`
-- `/v3/api-docs`
-- `/.well-known/openapi.json`
+Specs are commonly served at `/openapi.json`, `/swagger.json`, `/api-docs`, `/v3/api-docs`, or `/.well-known/openapi.json`.
 
 ### What Gets Extracted
 
@@ -132,13 +126,13 @@ When a request arrives and matches a defense schema endpoint:
 
 When **Block Undefined Paths** is off, requests to paths not covered by the schema pass through to the normal WAF pipeline without defense schema evaluation.
 
-When **Strict Body** is on, any JSON field in the request body that is not defined in the schema properties is rejected. This prevents attackers from injecting unexpected fields.
+**Strict Body** rejects any JSON field in the request body that is not defined in the schema properties, which stops attackers injecting unexpected fields.
 
 ---
 
 ## Multiple Schemas Per Host
 
-A host can have multiple defense schemas — for example, one per API version or per microservice behind the same domain. When multiple schemas are attached to a host, they stack: the first schema that matches the request path wins. This allows versioned APIs (`/api/v1/*`, `/api/v2/*`) to each have their own spec.
+A host can have multiple defense schemas — for example, one per API version or per microservice behind the same domain. When multiple schemas are attached to a host, they stack: the first schema that matches the request path wins.
 
 ---
 
@@ -177,7 +171,7 @@ Correlation (Mnemos)
 Reverse Proxy
 ```
 
-Defense schemas and WAF rules are independent. A request that passes defense schema validation still goes through the full WAF rule chain. A request blocked by a defense schema never reaches the WAF rules.
+A request that passes defense schema validation still goes through the full WAF rule chain. A request blocked by a defense schema never reaches the WAF rules.
 
 ---
 
@@ -216,7 +210,7 @@ Deleting a defense schema removes all its rules. This is immediate — no confir
 | **Management** | Defense Schemas page | Rules page |
 | **Cascade** | Deleted with schema or host | Independent lifecycle |
 
-Both systems are complementary. Defense schemas say "this endpoint expects a POST with a JSON body containing a `name` string and an `age` integer." WAF rules say "this JSON body contains a SQL injection payload in the `name` field." A properly protected host uses both.
+Defense schemas say "this endpoint expects a POST with a JSON body containing a `name` string and an `age` integer." WAF rules say "this JSON body contains a SQL injection payload in the `name` field."
 
 ---
 

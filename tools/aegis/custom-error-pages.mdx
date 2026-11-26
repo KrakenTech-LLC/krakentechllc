@@ -94,10 +94,7 @@ Aegis handles two template formats:
 
 ### Full HTML Documents
 
-If the HTML contains `<html`, `<head`, or `<body` tags, Aegis treats it as a full document:
-
-- CSS is injected as a `<style>` block before `</head>`
-- JavaScript is injected as a `<script>` block before `</body>`
+If the HTML contains `<html`, `<head`, or `<body` tags, Aegis treats it as a full document and injects CSS as a `<style>` block before `</head>` and JavaScript as a `<script>` block before `</body>`.
 
 ### HTML Fragments
 
@@ -107,7 +104,7 @@ If the HTML is a fragment (no document structure), Aegis wraps it in a proper do
 
 ## Default Template
 
-When no custom template matches the status code, Aegis renders a built-in error page with the following design:
+When no custom template matches the status code, Aegis renders a built-in error page that applies the host's branding settings (brand name, logo, accent color, and contact information).
 
 - Dark theme with radial gradient background
 - Glassmorphic panel design (backdrop blur, semi-transparent background)
@@ -117,8 +114,6 @@ When no custom template matches the status code, Aegis renders a built-in error 
 - Contact email and issue-reporting link
 - Responsive layout (max width 640px)
 - IBM Plex Sans / Segoe UI font stack
-
-The default template respects all branding settings — brand name, logo, accent color, and contact information are applied automatically.
 
 ---
 

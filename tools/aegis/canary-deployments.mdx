@@ -69,7 +69,7 @@ Roles are assigned per upstream in the host editor. A host can have multiple pri
 
 ## Sticky Canary Routing
 
-Without sticky routing, each request independently rolls the dice — a user might hit primary on one request and canary on the next. This can cause inconsistent behavior for stateful applications.
+Without sticky routing, each request is routed independently at random, so a user might hit primary on one request and canary on the next. This can cause inconsistent behavior for stateful applications.
 
 With **sticky routing** enabled, routing is deterministic per client IP:
 
@@ -78,7 +78,7 @@ hash("1.2.3.4") % 100 = 7    →  7 < 10% threshold  →  always canary
 hash("5.6.7.8") % 100 = 43   →  43 >= 10% threshold →  always primary
 ```
 
-The same client IP always gets the same routing decision for a given traffic percentage. No cookies, no session state — just a hash of the IP.
+The same client IP always gets the same routing decision for a given traffic percentage, using only a hash of the IP and no cookies or session state.
 
 | Scenario | Recommended |
 | --- | --- |
@@ -119,7 +119,7 @@ The canary dashboard shows a side-by-side comparison:
 
 ## Auto-Rollback
 
-When auto-rollback is enabled, Aegis continuously evaluates canary metrics:
+When auto-rollback is enabled, Aegis evaluates canary metrics continuously.
 
 1. Wait until the canary has received at least `min_sample_size` requests
 2. Compute the canary error rate over the evaluation window
@@ -131,11 +131,7 @@ Rollback sets the traffic percentage to 0% immediately. All subsequent requests 
 
 ### Rollback Alert
 
-When auto-rollback triggers:
-
-- A warning banner appears in the admin UI
-- The event is logged at WARN level
-- If notifications are configured, an alert is sent
+When auto-rollback triggers, a warning banner appears in the admin UI, the event is logged at WARN level, and an alert is sent if notifications are configured.
 
 ```text
 ⚠️ Canary auto-rollback triggered at 14:23:15
@@ -186,7 +182,7 @@ If all primary upstreams become unhealthy, Aegis routes to canary upstreams as a
 | **Rollback** | Not applicable | Automatic based on error/latency thresholds |
 | **Traffic split** | Based on policy (round-robin, etc.) | Based on configured percentage |
 
-Both systems coexist. Within the primary group, load balancing distributes traffic normally. Within the canary group, the same load balancing applies. The canary split happens first, then load balancing routes within the selected group.
+The canary split runs first; normal load balancing then routes within whichever group was selected, primary or canary.
 
 ---
 

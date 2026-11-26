@@ -1,153 +1,155 @@
 ---
-title: "Clients"
-description: "Desktop app, browser extension, CLI, and upcoming mobile apps"
+title: "Command Line Tool"
+description: "Hand secrets from your vault to scripts, deployments and Git without copying them anywhere"
 ---
 
-# Clients
+# Command Line Tool
 
-Argon provides multiple client interfaces — all performing encryption and decryption locally. The server never receives plaintext regardless of which client is used.
+`argon-cli` is a small program that lets scripts and other tools use secrets from your vault. Instead of pasting a database password into a configuration file, you write down *where* the password is in Argon, and the tool fetches it at the moment it is needed.
+
+It has two everyday uses:
+
+- **`run`** starts a program with secrets placed in its environment.
+- **`git-credential`** answers Git when it needs a username and password.
+
+It is also what a server administrator uses to create accounts. See [Install the Server](/tools/argon/install-server#add-the-rest-of-your-team).
 
 ---
 
-## Desktop App
+## Connect it to your server
 
-The primary Argon client, built with **Wails v2** (Go backend + vanilla JS frontend). Ships as a native binary for macOS, Windows, and Linux.
-
-### Features
-
-- Full vault management — create, edit, delete entries across all types (logins, notes, cards, identities, files)
-- Folder and tag organization with drag-and-drop
-- Password generator with strength analysis, crack time estimation, and customizable character sets
-- Entry version history with diff view
-- Team management — invite members, assign roles, create groups
-- Emergency access configuration
-- File sharing (internal and external magic links)
-- SSH key management — generate Ed25519/RSA keys, store in vault, copy public keys
-- Built-in SSH agent (`~/.argon/agent.sock`) — serves vault keys to `ssh`, `git`, `scp` via the standard agent protocol
-- FIDO2/WebAuthn passkey registration and management
-- MFA setup with QR code and backup codes
-- Real-time sync via server-sent events
-- Audit log viewer (admins)
-- Server settings management (SMTP, public URL, share limits)
-
-### Connection
-
-The desktop app connects to the Argon server over **mutual TLS (mTLS)** on port 50051:
-
-1. On first connection, the app downloads the server's CA certificate.
-2. The user registers or logs in.
-3. The server issues a client certificate signed by the CA.
-4. All subsequent connections present the client certificate — the server verifies it against the CA.
-5. Sessions are bound to the client certificate fingerprint.
-
-This means even if a session token is stolen, it cannot be used from a different machine without the corresponding client certificate private key.
-
-### Build
+The tool needs your server's address and its certificate. Fetch the certificate once:
 
 ```bash
-cd gui
-wails build
+argon-cli --server argon.example.com:50051 export-ca
 ```
 
-Output: `gui/build/bin/Argon` (or `Argon.exe` on Windows).
+Save the output as `argon-ca.pem` and check its fingerprint against the one your administrator gave you, the same way you would in the desktop app.
+
+After that, give both on each command, or set them once in your environment:
+
+| Option | Environment variable | Meaning |
+| --- | --- | --- |
+| `--server host:port` | `ARGON_SERVER` | Your server's address (port 50051) |
+| `--ca argon-ca.pem` | `ARGON_CA` | The server's certificate |
+| `--user name` | `ARGON_USERNAME` | Your Argon username |
+
+Every time it runs, the tool asks for your **master password** on the terminal, signs in, fetches what it needs, and signs out again. Accounts with two-factor authentication are asked for a code as well. Nothing is saved to disk.
 
 ---
 
-## Browser Extension
+## Secret references
 
-A **Manifest V3** Chrome/Edge/Brave extension for autofill and credential management directly in the browser.
+A reference names one field of one item. It contains no secret, so it is safe to keep in a script or a repository:
 
-### Features
+```text
+argon://<vault>/<item>/<field>
+```
 
-- Inline autofill with Argon logo injection and credential picker dropdown
-- Login form detection (forms, standalone fields, SPAs)
-- Password generator
-- Full vault search from the popup
-- Passkey/YubiKey authentication
-- Auto-lock after 15 minutes of inactivity
+| Field | Gives you |
+| --- | --- |
+| `password` | The item's password |
+| `username` | The item's username |
+| `totp` | The current one-time code |
+| `note` | The item's note |
+| `url` | The item's website |
+| `custom:<label>` | The custom field with that label |
 
-### Connection
+For example, `argon://Work/Database/password` is the password of the item called "Database" in the vault called "Work".
 
-The extension connects to the Argon server over **TLS** (not mTLS) on port 50052 via gRPC-Web:
-
-- Browser extensions cannot perform mutual TLS (no client certificate API).
-- Authentication is session-token-based with IP + User-Agent binding.
-- The gRPC-Web endpoint wraps the same gRPC services the desktop app uses.
-
-### Install
-
-Load as an unpacked extension in Chrome/Edge:
-
-1. Navigate to `chrome://extensions/`
-2. Enable "Developer mode"
-3. Click "Load unpacked" and select the `extension/` directory
-
-See [Browser Extension](/tools/argon/browser-extension) for full documentation.
+- Names must match exactly, including upper and lower case.
+- If two vaults, or two items in a vault, have the same name, the tool refuses and tells you their IDs to use instead. It never guesses.
+- Items in the trash are ignored.
+- Write a `/` inside a name as `%2F`.
 
 ---
 
-## CLI
-
-A Go command-line tool for server administration, scripting, and headless environments.
-
-### Capabilities
-
-- User management (create, delete, list, reset password)
-- Backup and restore (BoltDB snapshot export/import)
-- Certificate management (list, revoke client certificates)
-- Server health checks
-- Audit log export
-
-### Build
+## Run a program with secrets
 
 ```bash
-go build -o argon-cli ./cli/cmd/argon-cli/
+argon-cli --server argon.example.com:50051 --ca argon-ca.pem run --user alice \
+  --env DB_PASSWORD=argon://Work/Database/password \
+  -- ./deploy.sh --production
 ```
 
-### Usage
+`deploy.sh` starts with `DB_PASSWORD` set to the real password. The password is never printed, never written to a file and never appears on the command line.
+
+For several secrets, list them in a file. Because every line is a reference, the file is safe to commit:
+
+```text
+# .argon.env
+DB_USER=argon://Work/Database/username
+DB_PASSWORD=argon://Work/Database/password
+API_KEY="argon://Work/Deploy bot/custom:API key"
+```
 
 ```bash
-# Connect to server
-argon-cli --server argon.corp.local:50051 --cert client.pem --key client-key.pem
-
-# List users
-argon-cli users list
-
-# Export audit log
-argon-cli audit export --since 2026-01-01 --output audit.json
-
-# Backup database
-argon-cli backup create --output argon-backup.db
+argon-cli run --env-file .argon.env -- ./deploy.sh
 ```
 
----
+If any reference cannot be found, or unlocking fails, **nothing is run**. The error names the variable and the reference, never a value.
 
-## Mobile Apps (Coming Soon)
+### Without a terminal
 
-Native mobile apps for iOS and Android are in development. They will provide:
+In an automated job where nobody can type, the master password can be read from the `ARGON_MASTER_PASSWORD` environment variable.
 
-- Full vault access with biometric unlock (Face ID, Touch ID, fingerprint)
-- Autofill integration with the OS credential provider API
-- Push notification support for share notifications and emergency access alerts
-- Passkey authentication via platform authenticators
-- Offline read access to cached vault data (encrypted at rest on device)
-- Camera-based QR code scanning for MFA setup and share link redemption
-
-Mobile apps will connect to the Argon server via gRPC-Web (same as the browser extension) over TLS, with session-token-based authentication.
+<Warning>
+An environment variable can be read by other programs running as the same user and often ends up in logs and job configuration. Use the prompt whenever a person is present. If you must use the variable, set it for that one command, from your automation system's secret store, and use an account made for the job with access to only what it needs. Accounts with two-factor authentication cannot be used this way.
+</Warning>
 
 ---
 
-## Client Comparison
+## Use Argon for Git passwords
 
-| Feature | Desktop App | Browser Extension | CLI | Mobile (planned) |
-| --- | --- | --- | --- | --- |
-| **Transport** | mTLS (gRPC) | TLS (gRPC-Web) | mTLS (gRPC) | TLS (gRPC-Web) |
-| **Vault CRUD** | Full | Read + Fill | Admin ops | Full |
-| **Autofill** | No (use extension) | Yes (inline) | No | Yes (OS integration) |
-| **Passkey auth** | Yes | Yes | No | Yes |
-| **File sharing** | Yes | No | No | Yes |
-| **Admin settings** | Yes | No | Yes | No |
-| **SSH Agent** | Yes | No | No | No |
-| **Audit logs** | Yes | No | Yes (export) | No |
-| **Offline access** | No | No | No | Yes (cached) |
-| **Biometric unlock** | No | No | No | Yes |
+Git can ask Argon for the username and password of an `https` remote.
+
+```bash
+git config --global credential.helper '/usr/local/bin/argon-cli --server argon.example.com:50051 --ca /etc/argon/argon-ca.pem git-credential --user alice'
+```
+
+Use the full path to `argon-cli`. To use it for one host only:
+
+```bash
+git config --global credential.https://git.example.com.helper '/usr/local/bin/argon-cli --server argon.example.com:50051 --ca /etc/argon/argon-ca.pem git-credential --user alice'
+```
+
+When Git needs a credential, you are asked for your master password and Argon answers with the login whose website matches the remote.
+
+### Which login is used
+
+Matching here is deliberately strict, because the password goes to a program rather than to you:
+
+- Only logins with a password, outside the trash.
+- The website must use the same protocol. A login saved without `https://` counts as `https`, so it is never sent to a plain `http` remote.
+- The host must be exactly the same. A login for `example.com` does **not** answer for `git.example.com`.
+- To cover subdomains, save the login's website as `*.example.com`.
+- If the remote includes a username, only a login with that username answers.
+
+If more than one login matches and they differ, the tool refuses and lists them, and Git falls back to asking you.
+
+Git saves nothing back to Argon: logins are managed in the app.
+
+---
+
+## SSH instead of passwords
+
+For SSH remotes and servers, use the [SSH agent](/tools/argon/ssh-agent) built into the desktop app. It needs no command line tool at all.
+
+---
+
+## Which client does what
+
+| | Desktop app | Browser extension | Command line tool |
+| --- | --- | --- | --- |
+| Manage vaults and items | Yes | Save and update logins | No |
+| Fill logins on websites | No | Yes | No |
+| One-time codes | Yes | Yes | Yes (`totp` field) |
+| Sharing | Yes | No | No |
+| Security reports | Yes | No | No |
+| Administrator tools | Yes | No | Create accounts |
+| SSH agent | Yes | No | No |
+| Secrets for scripts and Git | No | No | Yes |
+| Works offline | Read-only | No | No |
+| Unlock with fingerprint | Yes | With the desktop app, when linked | No |
+
+There is no mobile app yet.

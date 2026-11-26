@@ -50,7 +50,7 @@ mTLS is configured per proxy host. All upstreams for a given host share the same
 
 ## Certificate Setup
 
-### What You Need
+### Required Certificates
 
 To set up mTLS between Aegis and an upstream, you need certificates from both sides:
 
@@ -61,7 +61,7 @@ To set up mTLS between Aegis and an upstream, you need certificates from both si
 | **Upstream's server cert** | Upstream's CA | Already on the upstream server |
 | **CA cert that signed the upstream server cert** | Upstream's CA | Aegis — configured as the Upstream CA Certificate |
 
-Both sides must trust each other's CA. This is the "mutual" in mTLS.
+Both sides must trust each other's CA.
 
 ### Using Aegis's Local CA
 
@@ -75,8 +75,6 @@ Aegis generates a local Certificate Authority on first run. You can use this CA 
 
 ### Using a Third-Party CA
 
-If your organization has its own PKI:
-
 1. Request a client certificate from your CA for Aegis
 2. Upload the client cert and key to Aegis
 3. Install your CA's root certificate on the upstream server
@@ -86,14 +84,7 @@ If your organization has its own PKI:
 
 ## Test Connection
 
-The host editor includes a **Test Connection** button that:
-
-1. Attempts a TLS handshake with the first upstream using the configured mTLS settings
-2. Reports whether the handshake succeeded
-3. Shows the upstream's certificate chain details
-4. Times out after 5 seconds
-
-Use this to verify your certificate configuration before saving.
+**Test Connection** in the host editor attempts a TLS handshake with the first upstream using the configured mTLS settings, reports whether the handshake succeeded, and shows the upstream's certificate chain details. It times out after 5 seconds. Use it to verify your certificate configuration before saving.
 
 ---
 
@@ -105,7 +96,7 @@ Client certificate private keys are encrypted at rest in SQLite using AES-256-GC
 
 ### Skip TLS Verification
 
-The **Skip TLS Verification** option disables certificate verification for the upstream connection. This means Aegis will connect to any server regardless of its certificate validity.
+The **Skip TLS Verification** option disables certificate verification for the upstream connection, so Aegis connects to any server regardless of its certificate validity.
 
 This should only be used in development environments. When enabled, the admin UI shows a warning badge on the host.
 
@@ -117,13 +108,13 @@ When the upstream is accessed by IP address but its TLS certificate contains a h
 
 ## Health Checks
 
-When mTLS is enabled, health checks to the upstream also use the configured client certificate and CA. This ensures health check requests are authenticated the same way as proxied traffic.
+When mTLS is enabled, health checks to the upstream also use the configured client certificate and CA, the same as proxied traffic.
 
 ---
 
 ## WebSocket Connections
 
-WebSocket upgrades to mTLS-enabled upstreams use the same TLS configuration. The initial TCP dial uses `tls.Dialer` with the host's compiled TLS config, so WebSocket traffic is authenticated identically to HTTP traffic.
+WebSocket upgrades to mTLS-enabled upstreams use the same TLS configuration. The initial TCP dial uses `tls.Dialer` with the host's compiled TLS config.
 
 ---
 
@@ -136,7 +127,8 @@ WebSocket upgrades to mTLS-enabled upstreams use the same TLS configuration. The
 | `remote error: tls: certificate required` | The upstream requires a client cert but Aegis isn't sending one | Enable mTLS and configure the client cert and key |
 | `tls: private key does not match public key` | The client key doesn't match the client certificate | Regenerate the key pair or upload the matching key |
 | `x509: certificate has expired` | Either the client or server cert is expired | Renew the expired certificate |
-| `in the event of other errors` | Ensure that "Preserve Host Header" is disabled in the hosts settings |  |
+
+For other errors, disable **Preserve Host Header** in the host's settings.
 
 ---
 

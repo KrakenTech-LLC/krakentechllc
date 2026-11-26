@@ -7,11 +7,9 @@ description: "Aegis — Production-grade Web Application Firewall & Reverse Prox
 
 # Aegis — Web Application Firewall & Reverse Proxy Manager
 
-Aegis is a production-grade Web Application Firewall (WAF) and Reverse Proxy Manager written in Go. It combines the host management experience of Nginx Proxy Manager with a full WAF engine that evaluates a customizable set of rules including the OWASP Top 10 and other malicious payloads on every proxied request.
+Aegis is a Web Application Firewall (WAF) and Reverse Proxy Manager written in Go. It combines the host management experience of Nginx Proxy Manager with a full WAF engine that evaluates a customizable set of rules including the OWASP Top 10 and other malicious payloads on every proxied request.
 
-**Single binary. SQLite storage. Zero dependencies.**
-
-Aegis ships as a single static binary with an embedded admin UI, uses SQLite (WAL mode) for all persistent storage, and binds the admin dashboard to `127.0.0.1:9443` by default for security. No Nginx, no Docker, no external database required — just run the binary and start adding hosts.
+Aegis ships as a single static binary with an embedded admin UI, uses SQLite (WAL mode) for all persistent storage, and binds the admin dashboard to `127.0.0.1:9443` by default for security. It needs no Nginx, Docker, or external database. Run the binary and complete the first-run setup wizard to start adding hosts.
 
 ![Image](/images/image-54.png)
 
@@ -41,11 +39,7 @@ The paranoia level is a global setting that controls which WAF rules are active 
 
 ### How It Works
 
-When the paranoia level is changed (via Settings or during initial setup), Aegis executes a bulk update across all rules:
-
-- Rules with `paranoia <= level` are **enabled**
-- Rules with `paranoia > level` are **disabled**
-- This only affects rules in **inherit** mode (the default)
+When the paranoia level changes (via Settings or during initial setup), Aegis enables every rule with `paranoia <= level` and disables every rule with `paranoia > level`. The bulk update only affects rules in **inherit** mode (the default).
 
 At runtime, the WAF engine skips any rule whose paranoia level exceeds the host's configured level, so the rule chain only evaluates rules that should be active.
 
@@ -53,11 +47,7 @@ At runtime, the WAF engine skips any rule whose paranoia level exceeds the host'
 
 Individual rules can be switched to **manual** paranoia mode, which opts them out of the global paranoia system entirely. A manual rule's enabled/disabled state is controlled only by its own toggle — changing the global paranoia level will not affect it.
 
-This is useful for:
-
-- Keeping a specific high-paranoia rule enabled even when the global level is low
-- Disabling a rule that causes false positives without lowering the global paranoia level
-- Custom rules that should always be active regardless of the global setting
+Use manual mode to keep a specific high-paranoia rule enabled while the global level is low, to disable a rule that causes false positives without lowering the global paranoia level, or to keep a custom rule active regardless of the global setting.
 
 | Paranoia Mode | Behavior |
 | --- | --- |
