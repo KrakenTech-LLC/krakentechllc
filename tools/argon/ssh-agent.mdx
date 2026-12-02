@@ -13,33 +13,122 @@ The agent is part of the desktop app. It runs while the app is running and answe
 
 ## Set it up
 
-### 1. Point your shell at Argon
+Before you start, make sure the desktop app is running, signed in and unlocked, and that at least one **SSH Key** item is in a vault you can open (see [Add keys to your vault](#add-keys-to-your-vault)). The agent starts with the app; there is nothing to install.
 
-```bash
-export SSH_AUTH_SOCK=~/.argon/agent.sock
+`ssh` and `ssh-add` find an agent through the `SSH_AUTH_SOCK` environment variable, so setting up means pointing that variable at Argon.
+
+<Tabs>
+  <Tab title="macOS and Linux">
+    The agent listens on a socket at `~/.argon/agent.sock` that only your user account can open.
+
+    <Steps>
+      <Step title="Point your shell at Argon">
+        Add this line to `~/.zshrc`, `~/.bashrc` or your shell's equivalent:
+
+        ```bash
+        export SSH_AUTH_SOCK=~/.argon/agent.sock
+        ```
+
+        Then open a new terminal, or run the same line in the current one.
+      </Step>
+      <Step title="Check that it answers">
+        ```bash
+        ssh-add -l
+        ```
+
+        This lists the SSH keys in your vaults, each labelled with the name of its vault item. If you get an error or an empty list, see [Troubleshooting](#troubleshooting).
+      </Step>
+      <Step title="Check your SSH config">
+        In the app, open **Settings > Security > Security** and scroll to **SSH agent**. If it lists `IdentityAgent` lines from `~/.ssh/config`, those lines send `ssh` to a different agent; press **Fix these lines** (see [Lines in your SSH config](#lines-in-your-ssh-config)).
+      </Step>
+      <Step title="Connect as usual">
+        ```bash
+        ssh user@server.example.com
+        ```
+
+        `ssh` asks the agent which keys it has and Argon signs the login with the matching one.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Windows">
+    The agent listens on the named pipe `\\.\pipe\argon-ssh-agent`, which only your Windows account can open. It works with the OpenSSH client built into Windows (`C:\Windows\System32\OpenSSH\ssh.exe`). Windows' own **OpenSSH Authentication Agent** service uses a different pipe, so both can be installed; whichever `SSH_AUTH_SOCK` names is the one used.
+
+    <Steps>
+      <Step title="Let Argon set SSH_AUTH_SOCK">
+        The first time you unlock the app while `SSH_AUTH_SOCK` does not point at Argon, it asks **Use Argon for SSH?**. Choose **Use Argon's Agent**.
+
+        Argon then sets `SSH_AUTH_SOCK` for your Windows account (no administrator rights needed). If the variable already had a value, for example from another SSH agent, Argon remembers it and puts it back if you turn this off later.
+
+        If you chose **Not Now**, or want to change it later, use the **Set SSH_AUTH_SOCK for this Windows account** switch under **Settings > Security > Security**, in the **SSH agent** section.
+
+        <Accordion title="Setting it by hand instead">
+          In PowerShell, for the current window only:
+
+          ```powershell
+          $env:SSH_AUTH_SOCK = '\\.\pipe\argon-ssh-agent'
+          ```
+
+          For every new window:
+
+          ```powershell
+          [Environment]::SetEnvironmentVariable('SSH_AUTH_SOCK', '\\.\pipe\argon-ssh-agent', 'User')
+          ```
+        </Accordion>
+      </Step>
+      <Step title="Fix your SSH config if Argon asks">
+        If `C:\Users\<you>\.ssh\config` has `IdentityAgent` lines that point to a different agent, Argon asks **Fix SSH config?** right after the first question and lists them. Choose **Fix Config**. Without this, `ssh-add -l` shows your keys but `ssh` does not use them. See [Lines in your SSH config](#lines-in-your-ssh-config).
+      </Step>
+      <Step title="Open a new terminal">
+        Terminals that were already open keep the old environment. Close them and open a new PowerShell or Windows Terminal window.
+      </Step>
+      <Step title="Check that it answers">
+        ```powershell
+        ssh-add -l
+        ```
+
+        This lists the SSH keys in your vaults, each labelled with the name of its vault item.
+      </Step>
+      <Step title="Connect as usual">
+        ```powershell
+        ssh user@server.example.com
+        ```
+      </Step>
+    </Steps>
+
+    <Note>
+    Git for Windows comes with its own `ssh`, which cannot use named pipes. To have Git use Argon's keys, point it at the Windows client:
+
+    ```powershell
+    git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe
+    ```
+    </Note>
+  </Tab>
+</Tabs>
+
+### Lines in your SSH config
+
+`ssh` reads two places to decide which agent to use: the `SSH_AUTH_SOCK` variable and `IdentityAgent` lines in `~/.ssh/config`. An `IdentityAgent` line wins. `ssh-add` reads only the variable. So a leftover line such as
+
+```
+Host *
+    IdentityAgent ~/.argon/agent.sock
 ```
 
-Add that line to `~/.zshrc`, `~/.bashrc` or your shell's equivalent so it applies to every new terminal.
+on Windows, or one naming another agent anywhere, makes `ssh-add -l` list your keys while `ssh` ignores them.
 
-### 2. Check that it answers
+**Settings > Security > Security > SSH agent** lists every `IdentityAgent` line in `~/.ssh/config` that does not lead to Argon. **Fix these lines** rewrites just those lines:
 
-```bash
-ssh-add -l
-```
+- On Windows they become `IdentityAgent SSH_AUTH_SOCK`, which tells `ssh` to use the variable Argon set. (The pipe path itself cannot go in the file: `ssh` reads its backslashes as escapes.)
+- On macOS and Linux they become `IdentityAgent ~/.argon/agent.sock`.
 
-This lists the SSH keys in your vaults. Each key is labelled with the name of its vault item. If the list is empty or you get an error, see [Troubleshooting](#troubleshooting).
+Before changing anything, Argon saves a copy of the file next to it as `config.argon-backup-<date>-<time>`. Lines that already lead to Argon, comments and everything else are left as they are. Files your config pulls in with `Include` are not checked; look through those yourself.
 
-### 3. Connect as usual
+You do not need an `IdentityAgent` line for Argon at all: with none, `ssh` uses `SSH_AUTH_SOCK`.
 
-```bash
-ssh user@server.example.com
-```
+### Turning it off
 
-`ssh` asks the agent which keys it has and Argon signs the login with the matching one.
-
-<Note>
-The agent is available on macOS and Linux. It has not been confirmed to work with the SSH client built into Windows.
-</Note>
+- **Disable SSH Agent** in Argon's menu bar (tray) icon stops the agent until you enable it again or restart the app. It does not change `SSH_AUTH_SOCK`; while the agent is off, `ssh` falls back to key files and `ssh-add` reports that it cannot connect.
+- On Windows, turning off **Set SSH_AUTH_SOCK for this Windows account** puts back the value the variable had before, or removes it if it had none. If another program has changed the variable since, Argon leaves that change alone.
 
 ---
 
@@ -82,7 +171,7 @@ Open the SSH key item to see its public key, type and fingerprint, and copy the 
 
 Keys from every vault you can open are offered, including vaults shared with you.
 
-The agent can be switched off and on from Argon's menu bar (tray) icon with **Disable SSH Agent** / **Enable SSH Agent**.
+The agent can be switched off and on from Argon's menu bar (tray) icon with **Disable SSH Agent** / **Enable SSH Agent** (see [Turning it off](#turning-it-off)).
 
 ---
 
@@ -118,7 +207,8 @@ The review runs on your computer. Nothing about your keys is sent anywhere.
 - **No key files.** The private key is stored encrypted in the vault like any other item.
 - **Locked means unavailable.** When the vault is locked, or the app is closed, the agent offers no keys.
 - **Needs the server.** The agent reads keys from the server each time it is asked, so it does not work while the app is offline.
-- **Local only.** The agent listens on a socket in your home folder that only your user account can open. It is not reachable from the network.
+- **Local only.** The agent listens on a socket in your home folder (macOS and Linux) or a named pipe (Windows) that only your user account can open. It is not reachable from the network.
+- **One Windows user at a time.** The Windows pipe name is the same for everyone on the computer, so if two people run the desktop app at once, only the first one's agent starts.
 - **Same trust as any agent.** Any program running as you can ask the agent to sign while the vault is unlocked, exactly as with the standard `ssh-agent`.
 
 ---
@@ -129,8 +219,29 @@ The review runs on your computer. Nothing about your keys is sent anywhere.
 
 - Check that the Argon app is running, signed in and unlocked.
 - Check that the app can reach the server; the agent does not work offline.
-- Check that `echo $SSH_AUTH_SOCK` prints `~/.argon/agent.sock` (with your home folder in place of `~`).
+- Check that the agent is on: the menu bar (tray) icon shows **Disable SSH Agent** while it runs.
 - Check that at least one **SSH Key** item exists in a vault you can open.
+- Check where `SSH_AUTH_SOCK` points:
+  - macOS and Linux: `echo $SSH_AUTH_SOCK` should print `~/.argon/agent.sock` with your home folder in place of `~`.
+  - Windows: `$env:SSH_AUTH_SOCK` in PowerShell should print `\\.\pipe\argon-ssh-agent`. If it is empty or different in a terminal that was open before you set it up, open a new terminal.
+- On Windows, check which `ssh-add` runs with `Get-Command ssh-add`. It should be the one in `C:\Windows\System32\OpenSSH`, not Git's.
+
+### `ssh-add -l` lists the key but `ssh` does not use it
+
+An `IdentityAgent` line in `~/.ssh/config` is sending `ssh` somewhere else. Open **Settings > Security > Security > SSH agent** and press **Fix these lines**, or remove the line yourself (see [Lines in your SSH config](#lines-in-your-ssh-config)).
+
+To see what `ssh` is doing, run it with `-v`:
+
+```bash
+ssh -v user@server.example.com
+```
+
+- A line about failing to connect to the agent, or no line mentioning the agent at all: `ssh` is not reaching Argon. Check your config as above. Also look for `IdentitiesOnly yes`, which limits `ssh` to agent keys that match an `IdentityFile` line.
+- `Offering public key: <item name>` followed by `Authentications that can continue`: the agent works but the server refused the key; see the next section.
+
+### Git does not use the key on Windows
+
+Git for Windows runs its own `ssh` by default, which cannot reach the agent. Run `git config --global core.sshCommand C:/Windows/System32/OpenSSH/ssh.exe`.
 
 ### The server rejects the key
 
